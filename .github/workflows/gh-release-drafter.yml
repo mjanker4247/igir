@@ -37,7 +37,7 @@ jobs:
 
       - id: version
         run: |
-          VERSION=$(sed -n 's/.*public static let version = "\([^"]*\)".*/\1/p' Sources/Igir/Globals/PackageInfo.swift | head -1)
+          VERSION=$(sed -n 's/.*public static let version = "\([^"]*\)".*/\1/p' Sources/IgirCore/Globals/PackageInfo.swift | head -1)
           echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
           echo "Version: ${VERSION}"
 

@@ -1,9 +1,9 @@
 import Foundation
 import Testing
 
-@testable import Igir
+@testable import IgirCore
 
-// SKIPPED: UpdateChecker was deleted from Sources/Igir/Modules (npm registry update checks not applicable).
+// SKIPPED: UpdateChecker was deleted from Sources/IgirCore/Modules (npm registry update checks not applicable).
 @Suite("UpdateCheckerTests")
 struct UpdateCheckerTests {
     @Test

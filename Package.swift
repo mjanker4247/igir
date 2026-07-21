@@ -41,7 +41,7 @@ var targets: [Target] = [
     // Core surface that currently compiles. Models/Modules/Factories/Services stay
     // on disk but are excluded until the half-ported types build cleanly.
     .target(
-        name: "Igir",
+        name: "IgirCore",
         dependencies: [
             .product(name: "Rainbow", package: "Rainbow"),
             .product(name: "Algorithms", package: "swift-algorithms"),
@@ -56,7 +56,7 @@ var targets: [Target] = [
             "IgirDolphinTool",
             "IgirZlib",
         ],
-        path: "Sources/Igir",
+        path: "Sources/IgirCore",
         resources: [
             .copy("Modules/Candidates/Utils/ConsoleTokens.json"),
         ]
@@ -64,7 +64,7 @@ var targets: [Target] = [
     .executableTarget(
         name: "IgirCLI",
         dependencies: [
-            "Igir",
+            "IgirCore",
             .product(name: "ArgumentParser", package: "swift-argument-parser"),
         ],
         path: "Sources/IgirCLI"
@@ -72,7 +72,7 @@ var targets: [Target] = [
 
     .testTarget(
         name: "IgirTests",
-        dependencies: ["Igir"],
+        dependencies: ["IgirCore"],
         path: "Tests/IgirTests",
         exclude: [
             "Models",
@@ -258,7 +258,7 @@ let package = Package(
     ],
     products: [
         .executable(name: "igir", targets: ["IgirCLI"]),
-        .library(name: "Igir", targets: ["Igir"]),
+        .library(name: "IgirCore", targets: ["IgirCore"]),
         .library(name: "IgirPackages", targets: ["IgirPackages"]),
     ],
     dependencies: [

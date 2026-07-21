@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import Igir
+@testable import IgirCore
 
 // SKIPPED: candidateWriter.test.ts is ~2.1k LOC — too large for a faithful unit port here.
 @Suite("CandidateWriterTests")

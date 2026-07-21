@@ -1,9 +1,9 @@
 import Foundation
 import Testing
 
-@testable import Igir
+@testable import IgirCore
 
-// SKIPPED: EndOfLifeChecker was deleted from Sources/Igir/Modules (Node.js EOL checks not applicable to Swift).
+// SKIPPED: EndOfLifeChecker was deleted from Sources/IgirCore/Modules (Node.js EOL checks not applicable to Swift).
 @Suite("EndOfLifeCheckerTests")
 struct EndOfLifeCheckerTests {
     @Test

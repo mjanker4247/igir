@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import Igir
+@testable import IgirCore
 
 /// Shared helpers for Modules tests (progress bars, fixtures, options).
 enum ModuleTestSupport {

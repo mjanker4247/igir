@@ -1,6 +1,6 @@
 import ArgumentParser
 import Foundation
-import Igir
+import IgirCore
 
 /// Stackable top-level commands (e.g. `copy zip clean`), not exclusive subcommands.
 enum IgirCommandName: String, CaseIterable, ExpressibleByArgument, Sendable {

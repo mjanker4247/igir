@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import Igir
+@testable import IgirCore
 
 // SKIPPED: datMergerSplitter.test.ts is ~9.5k LOC — too large for a faithful unit port.
 // Port targeted merge-mode cases here only when DatMergerSplitter API stabilizes.

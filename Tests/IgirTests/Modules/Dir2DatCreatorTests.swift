@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import Igir
+@testable import IgirCore
 
 @Suite("Dir2DatCreatorTests")
 struct Dir2DatCreatorTests {

@@ -84,7 +84,9 @@ public extension Data {
 
     func readInt8(at offset: Int) -> Int8 {
         guard offset < count else { return 0 }
-        return withUnsafeBytes { $0[offset] }
+        return withUnsafeBytes { buf in
+            buf.load(fromByteOffset: offset, as: Int8.self)
+        }
     }
 
     func readUInt32BE(at offset: Int) -> UInt32 {

@@ -1,5 +1,5 @@
 import Foundation
-import Igir
+import IgirCore
 import Testing
 
 /// No TypeScript UrlUtil test file exists; these cover `UrlUtil.canParse` against the Swift API.

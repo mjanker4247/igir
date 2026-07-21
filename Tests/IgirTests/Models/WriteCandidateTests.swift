@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import Igir
+@testable import IgirCore
 
 @Suite("WriteCandidateTests")
 struct WriteCandidateTests {

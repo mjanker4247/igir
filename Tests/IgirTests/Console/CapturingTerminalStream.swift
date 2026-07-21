@@ -1,5 +1,5 @@
 import Foundation
-import Igir
+import IgirCore
 
 /// In-memory non-TTY stream for Logger/Terminal tests (replaces Node LoggerSpy/TerminalSpy).
 final class CapturingTerminalStream: TerminalOutputStream, @unchecked Sendable {

@@ -1,5 +1,5 @@
 import Foundation
-import Igir
+import IgirCore
 import Testing
 
 @Suite("FsUtil")
