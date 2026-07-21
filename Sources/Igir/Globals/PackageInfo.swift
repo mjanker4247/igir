@@ -1,6 +1,6 @@
 import Foundation
 
-/// Package metadata hardcoded from package.json at build time.
+/// Package metadata for the Swift CLI and library.
 public enum PackageInfo {
     public static let name = "igir"
     public static let version = "5.4.0"
@@ -9,7 +9,6 @@ public enum PackageInfo {
     public static let homepage = "https://igir.io/"
     public static let author = "Christian Emmer"
     public static let license = "GPL-3.0-or-later"
-    public static let enginesNode = "^22.22.2 || ^24.15.0 || >=26.0.0"
 
     public static let keywords: [String] = [
         "1g1r", "analogue-pocket", "anbernic", "batocera", "cmpro", "emulation", "fpga",

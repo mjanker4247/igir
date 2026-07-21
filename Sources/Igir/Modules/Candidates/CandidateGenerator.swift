@@ -30,25 +30,25 @@ public final class CandidateGenerator: Module {
         progressBar.resetProgress(dat.getGames().count)
 
         let candidates = try await readerSemaphore.map(dat.getGames()) { game in
-            progressBar.incrementInProgress()
-            let childBar = progressBar.addChildBar(options: SingleBarOptions(name: game.getName()))
+            self.progressBar.incrementInProgress(1)
+            let childBar = self.progressBar.addChildBar(options: SingleBarOptions(name: game.getName()))
             defer { childBar.delete() }
 
             var gameCandidates: [WriteCandidate] = []
             do {
-                gameCandidates = try await buildCandidatesForGame(dat: dat, game: game, indexedFiles: indexedFiles)
+                gameCandidates = try await self.buildCandidatesForGame(dat: dat, game: game, indexedFiles: indexedFiles)
                 if let first = gameCandidates.first {
                     let inputs = first.getRomsWithFiles().map { $0.getInputFile().toString() }.uniqued()
-                    prefixedLogger.trace("\(dat.getName()): \(game.getName()): found candidate: \(inputs.joined(separator: ", "))")
+                    self.prefixedLogger.trace("\(dat.getName()): \(game.getName()): found candidate: \(inputs.joined(separator: ", "))")
                 }
             } catch let error as TokenReplacementException {
-                prefixedLogger.debug("\(dat.getName()): \(game.getName()): failed to generate candidate: \(error.message)")
+                self.prefixedLogger.debug("\(dat.getName()): \(game.getName()): failed to generate candidate: \(error.message)")
             }
-            progressBar.incrementCompleted()
+            self.progressBar.incrementCompleted(1)
             return gameCandidates
         }.flatMap { $0 }
 
-        let size = candidates.flatMap { $0.getRomsWithFiles() }.reduce(0) { $0 + $1.getRom().getSize() }
+        let size = candidates.flatMap { $0.getRomsWithFiles() }.reduce(Int64(0)) { $0 + Int64($1.getRom().getSize()) }
         prefixedLogger.trace("\(dat.getName()): generated \(FsUtil.sizeReadable(size)) of \(IntlUtil.toLocaleString(candidates.count)) candidate\(candidates.count == 1 ? "" : "s")")
         prefixedLogger.trace("\(dat.getName()): done generating candidates")
         return candidates
@@ -142,7 +142,7 @@ public final class CandidateGenerator: Module {
 
     private func findOptimalInputFileForGame(
         dat: any DAT, game: Game, gameRoms: [ROM], romsAndInputFiles: [(ROM, [File])], indexedFiles: IndexedFiles
-    ) -> [ROM: File] {
+    ) -> [String: File] {
         guard !romsAndInputFiles.isEmpty else { return [:] }
         if let merged = game as? MergedDiscGame {
             return findOptimalInputFilesForMergedDiscGame(dat: dat, game: merged, romsAndInputFiles: romsAndInputFiles, indexedFiles: indexedFiles)
@@ -150,16 +150,16 @@ public final class CandidateGenerator: Module {
         if let archiveWithEveryRom = findArchiveFileWithEveryRomForGame(dat: dat, game: game, gameRoms: gameRoms, romsAndInputFiles: romsAndInputFiles, indexedFiles: indexedFiles) {
             return archiveWithEveryRom
         }
-        var result: [ROM: File] = [:]
+        var result: [String: File] = [:]
         for (rom, inputFiles) in romsAndInputFiles where !inputFiles.isEmpty {
-            result[rom] = inputFiles[0]
+            result[rom.hashCode()] = inputFiles[0]
         }
         return result
     }
 
     private func findOptimalInputFilesForMergedDiscGame(
         dat: any DAT, game: MergedDiscGame, romsAndInputFiles: [(ROM, [File])], indexedFiles: IndexedFiles
-    ) -> [ROM: File] {
+    ) -> [String: File] {
         func entryKey(_ rom: ROM) -> String { "\(rom.getName())|\(rom.hashCode())" }
         let entriesByKey = Dictionary(uniqueKeysWithValues: romsAndInputFiles.map { (entryKey($0.0), $0) })
         var filesByKey: [String: File] = [:]
@@ -175,10 +175,10 @@ public final class CandidateGenerator: Module {
             for (rom, inputFile) in archiveWithEveryRom { filesByKey[entryKey(rom)] = inputFile }
         }
 
-        var resolved: [ROM: File] = [:]
+        var resolved: [String: File] = [:]
         for (rom, inputFiles) in romsAndInputFiles {
             if let inputFile = filesByKey[entryKey(rom)] ?? inputFiles.first {
-                resolved[rom] = inputFile
+                resolved[rom.hashCode()] = inputFile
             }
         }
         return resolved
@@ -186,25 +186,25 @@ public final class CandidateGenerator: Module {
 
     private func findArchiveFileWithEveryRomForGame(
         dat: any DAT, game: Game, gameRoms: [ROM], romsAndInputFiles: [(ROM, [File])], indexedFiles: IndexedFiles
-    ) -> [ROM: File]? {
+    ) -> [String: File]? {
         guard !gameRoms.isEmpty else { return nil }
         if gameRoms.allSatisfy({ options.shouldExtractRom($0) }) { return nil }
 
-        var inputArchivesToRoms: [ObjectIdentifier: (Archive, Set<ROM>)] = [:]
+        var inputArchivesToRoms: [ObjectIdentifier: (Archive, Set<String>)] = [:]
         for (rom, files) in romsAndInputFiles {
             for file in files {
-                guard let entry = file as? ArchiveEntry<Archive> else { continue }
-                let archive = entry.getArchive()
+                guard let entry = file as? any ArchiveEntryProtocol else { continue }
+                guard let archive = entry.getArchive() as? Archive else { continue }
                 let id = ObjectIdentifier(archive)
                 var pair = inputArchivesToRoms[id] ?? (archive, [])
-                pair.1.insert(rom)
+                pair.1.insert(rom.hashCode())
                 inputArchivesToRoms[id] = pair
             }
         }
 
-        let gameHashCodes = gameRoms.map(\.hashCode).joined(separator: ",")
+        let gameHashCodes = gameRoms.map { $0.hashCode() }.joined(separator: ",")
         let archivesWithEveryRom = inputArchivesToRoms.values.compactMap { archive, roms -> Archive? in
-            let romHashCodes = roms.map(\.hashCode).joined(separator: ",")
+            let romHashCodes = roms.sorted().joined(separator: ",")
             if romHashCodes == gameHashCodes { return archive }
             if archive is ChdBinCue,
                gameRoms.allSatisfy({ !options.shouldZipRom($0) && !options.shouldExtractRom($0) }),
@@ -244,7 +244,7 @@ public final class CandidateGenerator: Module {
             prefixedLogger.trace("\(dat.getName()): \(game.getName()): preferring input archive that contains every ROM: '\(archiveWithEveryRom.getFilePath())'")
         }
 
-        var result: [ROM: File] = [:]
+        var result: [String: File] = [:]
         for (rom, inputFiles) in romsAndInputFiles {
             let archiveEntries = inputFiles.compactMap { inputFile -> ArchiveEntry<Archive>? in
                 guard let entry = inputFile as? ArchiveEntry<Archive>,
@@ -258,15 +258,15 @@ public final class CandidateGenerator: Module {
                     .compactMap { $0 as? ArchiveEntry<Archive> }
                     .first { $0.getExtractedFilePath().lowercased().hasSuffix(".cue") }
             }
-            if let archiveEntry { result[rom] = archiveEntry }
+            if let archiveEntry { result[rom.hashCode()] = archiveEntry }
         }
         return result.isEmpty ? nil : result
     }
 
     private func buildRomRomWithFilesPair(
-        dat: any DAT, game: Game, rom: ROM, romsToInputFiles: [ROM: File]
+        dat: any DAT, game: Game, rom: ROM, romsToInputFiles: [String: File]
     ) async throws -> (ROM, ROMWithFiles?) {
-        guard var inputFile = romsToInputFiles[rom] else { return (rom, nil) }
+        guard var inputFile = romsToInputFiles[rom.hashCode()] else { return (rom, nil) }
 
         if !options.shouldWrite() && !options.shouldTest() {
             return (rom, ROMWithFiles(rom: rom, inputFile: inputFile, outputFile: inputFile))

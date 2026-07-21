@@ -214,9 +214,17 @@ public enum OutputFactory {
         let data: Data
         if let filePath {
             data = (try? Data(contentsOf: URL(fileURLWithPath: filePath))) ?? Data()
-        } else {
-            let bundled = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ConsoleTokens.json")
+        } else if let bundled = Bundle.module.url(
+            forResource: "ConsoleTokens",
+            withExtension: "json",
+            subdirectory: "Modules/Candidates/Utils"
+        ) {
             data = (try? Data(contentsOf: bundled)) ?? Data()
+        } else {
+            let fallback = URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()
+                .appendingPathComponent("ConsoleTokens.json")
+            data = (try? Data(contentsOf: fallback)) ?? Data()
         }
 
         let decoded = (try? JSONDecoder().decode(ConsoleTokensJson.self, from: data)) ?? ConsoleTokensJson(consoles: [])

@@ -4,8 +4,7 @@ import Foundation
 public enum Temp {
     private static var globalTempDir: String = {
         var suffix = DateUtil.format("YYYYMMDD-HHmmss")
-        if ProcessInfo.processInfo.environment["NODE_ENV"] == "test"
-            || ProcessInfo.processInfo.environment["IGIR_TEST"] == "1" {
+        if ProcessInfo.processInfo.environment["IGIR_TEST"] == "1" {
             suffix += ".\(String(UInt32.random(in: 0..<UInt32.max), radix: 36))"
         }
         return (NSTemporaryDirectory() as NSString).appendingPathComponent(PackageInfo.name).appending("/\(suffix)")

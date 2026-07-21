@@ -1,6 +1,6 @@
 import Foundation
 
-/// Per-key mutex with LRU eviction, ported from async-mutex KeyedMutex.
+/// Per-key mutex with LRU eviction.
 public actor KeyedMutex {
     private struct KeyMutexEntry {
         let semaphore: AsyncSemaphore

@@ -9,7 +9,7 @@ public final class CandidateCombiner: Module {
         super.init(progressBar: progressBar, loggerPrefix: String(describing: CandidateCombiner.self))
     }
 
-    public func combine(dat: DAT, candidates: [WriteCandidate]) async -> [WriteCandidate] {
+    public func combine(dat: any DAT, candidates: [WriteCandidate]) async -> [WriteCandidate] {
         guard options.getZipDatName() else { return candidates }
         guard !candidates.isEmpty else {
             prefixedLogger.trace("\(dat.getName()): no candidates to combine")
@@ -30,7 +30,7 @@ public final class CandidateCombiner: Module {
         for rom in roms {
             uniqueByName[rom.getName()] = uniqueByName[rom.getName()] ?? rom
         }
-        return Game(name: dat.getName(), roms: Array(uniqueByName.values))
+        return Game(GameProps(name: dat.getName(), roms: Array(uniqueByName.values)))
     }
 
     private static func buildCombinedCandidate(

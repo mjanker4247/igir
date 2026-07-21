@@ -111,14 +111,16 @@ public final class DATStatus: @unchecked Sendable {
     public func toCsv(options: Options) async throws -> String {
         let found = Self.getValuesForAllowedTypes(options, foundRomTypesToCandidates.compactMapValues { $0.compactMap { $0 } })
         let incomplete = Self.getValuesForAllowedTypes(options, incompleteRomTypesToCandidates)
-        let allGames = Array(Set(Self.getValuesForAllowedTypes(options, allRomTypesToGames))).sorted { $0.getName() < $1.getName() }
+        let allGames = Self.getValuesForAllowedTypes(options, allRomTypesToGames)
+            .uniqued(by: { $0.hashCode() })
+            .sorted { $0.getName() < $1.getName() }
         let rows = allGames.map { game -> [String] in
             var status = GameStatus.missing
             let inc = incomplete.first { $0.getGame().equals(game) }
             if inc != nil { status = .incomplete }
-            let foundC = found.first { $0?.getGame().equals(game) ?? false }
+            let foundC = found.first { $0.getGame().equals(game) }
             if foundC != nil || Self.getExpectedFileCount(game: game, options: options) == 0 { status = .found }
-            let paths = ((inc?.getRomsWithFiles() ?? []) + (foundC??.getRomsWithFiles() ?? []))
+            let paths = ((inc?.getRomsWithFiles() ?? []) + (foundC?.getRomsWithFiles() ?? []))
                 .map { options.shouldWrite() ? $0.getOutputFile() : $0.getInputFile() }
                 .map { $0.getFilePath() }
             var uniquePaths: [String] = []
@@ -126,7 +128,7 @@ public final class DATStatus: @unchecked Sendable {
             for p in paths where seen.insert(p).inserted { uniquePaths.append(p) }
             return Self.buildCsvRow(
                 datName: getDATName(), gameName: game.getName(), status: status, filePaths: uniquePaths,
-                isPatched: foundC??.isPatched() ?? false, isBios: game.getIsBios(), isRetail: game.isRetail(),
+                isPatched: foundC?.isPatched() ?? false, isBios: game.getIsBios(), isRetail: game.isRetail(),
                 isUnlicensed: game.isUnlicensed(), isDebug: game.isDebug(), isDemo: game.isDemo(),
                 isBeta: game.isBeta(), isSample: game.isSample(), isPrototype: game.isPrototype(),
                 isProgram: game.isProgram(), isAftermarket: game.isAftermarket(), isHomebrew: game.isHomebrew(),
@@ -160,8 +162,18 @@ public final class DATStatus: @unchecked Sendable {
         ]
     }
 
-    private static func getValuesForAllowedTypes<T: Hashable>(_ options: Options, _ map: [ROMType: [T]]) -> [T] {
-        Array(Set(getAllowedTypes(options).flatMap { map[$0] ?? [] })).sorted { "\($0)" < "\($1)" }
+    private static func getValuesForAllowedTypes<T>(_ options: Options, _ map: [ROMType: [T]]) -> [T] {
+        var seen = Set<String>()
+        var result: [T] = []
+        for type in getAllowedTypes(options) {
+            for value in map[type] ?? [] {
+                let key = "\(value)"
+                if seen.insert(key).inserted {
+                    result.append(value)
+                }
+            }
+        }
+        return result.sorted { "\($0)" < "\($1)" }
     }
 
     private static func getAllowedTypes(_ options: Options) -> [ROMType] {
@@ -172,6 +184,13 @@ public final class DATStatus: @unchecked Sendable {
         if options.getOnlyRetail() || (!options.getOnlyBios() && !options.getOnlyDevice()) { types.append(.retail) }
         types.append(.patched)
         return types
+    }
+}
+
+private extension Array {
+    func uniqued<T: Hashable>(by key: (Element) -> T) -> [Element] {
+        var seen = Set<T>()
+        return filter { seen.insert(key($0)).inserted }
     }
 }
 

@@ -20,7 +20,7 @@ It is intended that Igir lives by these tenets:
 
 - **Igir should be portable.**
 
-  Igir should work on the most number of OSes and CPU architectures that is feasible. Igir should support all actively supported major LTS versions of Node.js.
+  Igir should work on the most number of OSes and CPU architectures that is feasible. Igir should prefer portable Swift/Foundation APIs and documented platform support (currently macOS 13+ via SwiftPM).
 
 - **Igir should be well-documented.**
 

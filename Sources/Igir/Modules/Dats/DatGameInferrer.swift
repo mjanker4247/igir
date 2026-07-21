@@ -73,11 +73,21 @@ public final class DatGameInferrer: Module {
                     sha256: romFile.getSha256()
                 )
                 if let entry = romFile as? ArchiveEntry<ChdRaw>, entry.getSize() == 0 {
-                    return Disk(props)
+                    return Disk(DiskProps(
+                        name: props.name,
+                        size: props.size,
+                        crc32: props.crc32,
+                        md5: props.md5,
+                        sha1: props.sha1,
+                        sha256: props.sha256,
+                        status: props.status,
+                        merge: props.merge,
+                        bios: props.bios
+                    ))
                 }
                 return ROM(props)
             }
-            .uniqued(by: \.getName)
+            .uniqued(by: { $0.getName() })
             .sorted { $0.getName().localizedCompare($1.getName()) == .orderedAscending }
 
             return Game(GameProps(
@@ -88,7 +98,7 @@ public final class DatGameInferrer: Module {
                 dir2datSource: Array(Set(gameRomFiles.map { $0.getFilePath() })).sorted().joined(separator: ", ")
             ))
         }
-        .uniqued(by: \.hashCode)
+        .uniqued(by: { $0.hashCode() })
 
         let datName = (inputPath as NSString).lastPathComponent
         return LogiqxDAT(LogiqxDATProps(header: Header(HeaderProps(name: datName, description: datName)), games: games))
@@ -112,7 +122,14 @@ public final class DatGameInferrer: Module {
                 sha256Map[file.getSha256() ?? ""],
             ] {
                 guard let checksumProps else { continue }
-                enrichedFile = enrichedFile.withProps(checksumProps)
+                enrichedFile = enrichedFile.withProps(FileProps(
+                    filePath: enrichedFile.getFilePath(),
+                    size: enrichedFile.getSize(),
+                    crc32: checksumProps.crc32,
+                    md5: checksumProps.md5,
+                    sha1: checksumProps.sha1,
+                    sha256: checksumProps.sha256
+                ))
             }
             return enrichedFile
         }
@@ -121,16 +138,16 @@ public final class DatGameInferrer: Module {
     private static func combineLikeChecksums(
         _ files: [File],
         keyFunc: (File) -> String?
-    ) -> [String: ChecksumProps] {
+    ) -> [String: ChecksumValues] {
         var grouped: [String: [File]] = [:]
         for file in files {
             guard let key = keyFunc(file) else { continue }
             grouped[key, default: []].append(file)
         }
 
-        var result: [String: ChecksumProps] = [:]
+        var result: [String: ChecksumValues] = [:]
         for (key, romFiles) in grouped {
-            var checksums = ChecksumProps()
+            var checksums = ChecksumValues()
             for romFile in romFiles {
                 checksums.crc32 = romFile.getCrc32() ?? checksums.crc32
                 checksums.md5 = romFile.getMd5() ?? checksums.md5
@@ -144,7 +161,7 @@ public final class DatGameInferrer: Module {
 
     private static func getGameName(_ file: File) -> String {
         var fileName = file.getExtractedFilePath()
-        if let entry = file as? ArchiveEntry<Archive> {
+        if let entry = file as? any ArchiveEntryProtocol {
             fileName = entry.getArchive().getFilePath()
             let ext = entry.getArchive().getExtension()
             if let extIdx = fileName.range(of: ext, options: [.backwards, .caseInsensitive]) {
@@ -157,16 +174,16 @@ public final class DatGameInferrer: Module {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private func inferArchiveEntries(_ romFiles: [File]) -> [(String, [ArchiveEntry<Archive>])] {
+    private func inferArchiveEntries(_ romFiles: [File]) -> [(String, [File])] {
         prefixedLogger.trace(
             "inferring games from archives from \(IntlUtil.toLocaleString(romFiles.count)) file\(romFiles.count == 1 ? "" : "s")"
         )
 
-        var archivePathsToArchiveEntries: [String: [ArchiveEntry<Archive>]] = [:]
+        var archivePathsToArchiveEntries: [String: [File]] = [:]
         for file in romFiles {
-            guard let entry = file as? ArchiveEntry<Archive> else { continue }
-            let key = "\(entry.getFilePath())|\(String(describing: type(of: entry.getArchive())))"
-            archivePathsToArchiveEntries[key, default: []].append(entry)
+            guard file is any ArchiveEntryProtocol else { continue }
+            let key = "\(file.getFilePath())|\(String(describing: type(of: file)))"
+            archivePathsToArchiveEntries[key, default: []].append(file)
         }
 
         let results = archivePathsToArchiveEntries.values.map { archiveEntries in
@@ -282,8 +299,8 @@ public final class DatGameInferrer: Module {
 }
 
 private extension Array {
-    func uniqued<T: Hashable>(by keyPath: KeyPath<Element, T>) -> [Element] {
+    func uniqued<T: Hashable>(by key: (Element) -> T) -> [Element] {
         var seen = Set<T>()
-        return filter { seen.insert($0[keyPath: keyPath]).inserted }
+        return filter { seen.insert(key($0)).inserted }
     }
 }

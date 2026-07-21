@@ -57,6 +57,10 @@ public final class ROMHeader: @unchecked Sendable {
         }
     }
 
+    public static func headerFromFileStream(_ handle: FileHandle) async throws -> ROMHeader? {
+        headerFromFileData(try handle.readToEnd() ?? Data())
+    }
+
     public static func headerFromFileData(_ data: Data) -> ROMHeader? {
         let hex = data.prefix(maxHeaderLengthBytes).map { String(format: "%02X", $0) }.joined()
         for header in headers.values {

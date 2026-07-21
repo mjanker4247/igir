@@ -1,7 +1,7 @@
 import Foundation
 import SWXMLHash
 
-/// XML parsing via SWXMLHash (replaces fast-xml-parser / xml2js).
+/// XML parsing via SWXMLHash.
 public enum XMLParserService {
     public static func parse(_ contents: String) throws -> [String: Any] {
         let indexed = XMLHash.parse(contents)

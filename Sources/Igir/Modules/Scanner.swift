@@ -25,12 +25,12 @@ public class Scanner: Module {
         shouldChecksumArchives: Bool = false
     ) async throws -> [File] {
         let nested = try await mappableSemaphore.map(filePaths) { inputFile in
-            await self.progressBar.incrementInProgress()
-            let childBar = await self.progressBar.addChildBar(
+            self.progressBar.incrementInProgress(1)
+            let childBar = self.progressBar.addChildBar(options: SingleBarOptions(
                 name: inputFile,
-                total: try await FsUtil.size(inputFile),
-                progressFormatter: FsUtil.sizeReadable
-            )
+                total: Int(await FsUtil.size(inputFile)),
+                progressFormatter: { FsUtil.sizeReadable(Int64($0)) }
+            ))
 
             var files: [File]
             do {
@@ -41,14 +41,17 @@ public class Scanner: Module {
                     progressBar: childBar
                 )
             } catch {
-                await childBar.delete()
+                childBar.delete()
                 throw error
             }
-            await childBar.delete()
+            childBar.delete()
 
             if checksumBitmask != 0 {
                 files = files.map { file in
-                    file.withProps(
+                    file.withProps(FileProps(
+                        filePath: file.getFilePath(),
+                        size: file.getSize(),
+                        checksumBitmask: file.checksumBitmask,
                         crc32: Self.isValidHex(file.getCrc32(), length: 8) ? file.getCrc32() : nil,
                         crc32WithoutHeader: Self.isValidHex(file.getCrc32WithoutHeader(), length: 8)
                             ? file.getCrc32WithoutHeader() : nil,
@@ -60,34 +63,43 @@ public class Scanner: Module {
                             ? file.getSha1WithoutHeader() : nil,
                         sha256: Self.isValidHex(file.getSha256(), length: 64) ? file.getSha256() : nil,
                         sha256WithoutHeader: Self.isValidHex(file.getSha256WithoutHeader(), length: 64)
-                            ? file.getSha256WithoutHeader() : nil
-                    )
+                            ? file.getSha256WithoutHeader() : nil,
+                        symlinkSource: file.getSymlinkSource(),
+                        fileHeader: file.getFileHeader(),
+                        paddings: file.getPaddings(),
+                        patch: file.getPatch(),
+                        canBeCandidateInput: file.canBeCandidateInput
+                    ))
                 }
 
                 files = files.map { file in
-                    if file is ArchiveEntry && self.options.getInputChecksumQuick() {
+                    if file is any ArchiveEntryProtocol && self.options.getInputChecksumQuick() {
                         return file
                     }
-                    return file.withProps(
-                        crc32: (checksumBitmask & ChecksumBitmask.crc32.rawValue) != 0 ? file.getCrc32() : nil,
-                        crc32WithoutHeader: (checksumBitmask & ChecksumBitmask.crc32.rawValue) != 0
-                            ? file.getCrc32WithoutHeader() : nil,
-                        md5: (checksumBitmask & ChecksumBitmask.md5.rawValue) != 0 ? file.getMd5() : nil,
-                        md5WithoutHeader: (checksumBitmask & ChecksumBitmask.md5.rawValue) != 0
-                            ? file.getMd5WithoutHeader() : nil,
-                        sha1: (checksumBitmask & ChecksumBitmask.sha1.rawValue) != 0 ? file.getSha1() : nil,
-                        sha1WithoutHeader: (checksumBitmask & ChecksumBitmask.sha1.rawValue) != 0
-                            ? file.getSha1WithoutHeader() : nil,
-                        sha256: (checksumBitmask & ChecksumBitmask.sha256.rawValue) != 0 ? file.getSha256() : nil,
-                        sha256WithoutHeader: (checksumBitmask & ChecksumBitmask.sha256.rawValue) != 0
-                            ? file.getSha256WithoutHeader() : nil,
-                        checksumBitmask: checksumBitmask
-                    )
+                    let bitmask = ChecksumBitmask(rawValue: checksumBitmask)
+                    return file.withProps(FileProps(
+                        filePath: file.getFilePath(),
+                        size: file.getSize(),
+                        checksumBitmask: bitmask.isEmpty ? nil : bitmask,
+                        crc32: bitmask.contains(.crc32) ? file.getCrc32() : nil,
+                        crc32WithoutHeader: bitmask.contains(.crc32) ? file.getCrc32WithoutHeader() : nil,
+                        md5: bitmask.contains(.md5) ? file.getMd5() : nil,
+                        md5WithoutHeader: bitmask.contains(.md5) ? file.getMd5WithoutHeader() : nil,
+                        sha1: bitmask.contains(.sha1) ? file.getSha1() : nil,
+                        sha1WithoutHeader: bitmask.contains(.sha1) ? file.getSha1WithoutHeader() : nil,
+                        sha256: bitmask.contains(.sha256) ? file.getSha256() : nil,
+                        sha256WithoutHeader: bitmask.contains(.sha256) ? file.getSha256WithoutHeader() : nil,
+                        symlinkSource: file.getSymlinkSource(),
+                        fileHeader: file.getFileHeader(),
+                        paddings: file.getPaddings(),
+                        patch: file.getPatch(),
+                        canBeCandidateInput: file.canBeCandidateInput
+                    ))
                 }
             }
 
-            logWarnings(files)
-            await self.progressBar.incrementCompleted()
+            self.logWarnings(files)
+            self.progressBar.incrementCompleted(1)
             return files
         }
         return nested.flatMap { $0 }
@@ -118,7 +130,7 @@ public class Scanner: Module {
     ) async throws -> [File] {
         do {
             if await FsUtil.isSymlink(filePath) {
-                let realFilePath = try await FsUtil.readlinkResolved(filePath)
+                let realFilePath = try await FsUtil.readlinkResolved(link: filePath)
                 if !(await FsUtil.exists(realFilePath)) {
                     prefixedLogger.warn("\(filePath): broken symlink, '\(realFilePath)' doesn't exist")
                     return []
@@ -133,25 +145,25 @@ public class Scanner: Module {
                 fileChecksumBitmask: checksumBitmask,
                 entryChecksumBitmask: entryBitmask
             ) { progress, total in
-                await progressBar.setCompleted(progress)
+                progressBar.setCompleted(progress)
                 if let total {
-                    await progressBar.setTotal(total)
+                    progressBar.setTotal(total)
                 }
             }
 
             for fileFromPath in filesFromPath {
-                if let entry = fileFromPath as? ArchiveEntry,
-                   FileFactory.isExtensionArchive(entry.getExtractedFilePath()) {
+                if fileFromPath is any ArchiveEntryProtocol,
+                   FileFactory.isExtensionArchive(fileFromPath.getExtractedFilePath()) {
                     prefixedLogger.warn(
-                        "\(filePath): can't scan archives within archives: \(entry.getExtractedFilePath())"
+                        "\(filePath): can't scan archives within archives: \(fileFromPath.getExtractedFilePath())"
                     )
                 }
             }
 
-            let isFileAnArchive = filesFromPath.contains { $0 is ArchiveEntry }
+            let isFileAnArchive = filesFromPath.contains { $0 is any ArchiveEntryProtocol }
             if shouldChecksumArchives && isFileAnArchive {
                 let archiveFile = try await fileFactory.fileFrom(filePath, checksumBitmask: checksumBitmask) { progress, _ in
-                    await progressBar.setCompleted(progress)
+                    progressBar.setCompleted(progress)
                 }
                 filesFromPath.append(archiveFile)
             }
@@ -168,8 +180,8 @@ public class Scanner: Module {
 
             return filesFromPath.filter { fileFromPath in
                 JunkFilter.isNotJunk(fileFromPath.getFilePath())
-                    && (!(fileFromPath is ArchiveEntry)
-                        || JunkFilter.isNotJunk((fileFromPath as! ArchiveEntry).getExtractedFilePath()))
+                    && (!(fileFromPath is any ArchiveEntryProtocol)
+                        || JunkFilter.isNotJunk(fileFromPath.getExtractedFilePath()))
             }
         } catch {
             prefixedLogger.error("\(filePath): failed to parse file: \(error)")
@@ -181,7 +193,7 @@ public class Scanner: Module {
         guard options.getInputChecksumQuick() else { return }
 
         let archiveWithoutChecksums = files
-            .compactMap { $0 as? ArchiveEntry }
+            .compactMap { $0 as? any ArchiveEntryProtocol }
             .map { $0.getArchive() }
             .first { $0 is Gzip || $0 is Tar }
 
@@ -199,7 +211,7 @@ public class Scanner: Module {
     }
 }
 
-/// Minimal junk-file filter (mirrors the "junk" npm package).
+/// Minimal junk-file filter for desktop metadata files (.DS_Store, Thumbs.db, etc.).
 public enum JunkFilter {
     public static func isNotJunk(_ path: String) -> Bool {
         let name = (path as NSString).lastPathComponent

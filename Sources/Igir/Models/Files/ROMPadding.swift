@@ -11,6 +11,22 @@ public struct ROMPaddingProps: Codable, Sendable {
     enum CodingKeys: String, CodingKey {
         case paddedSize, fillByte, crc32, md5, sha1, sha256
     }
+
+    public init(
+        paddedSize: Int = 0,
+        fillByte: Int = 0x00,
+        crc32: String? = nil,
+        md5: String? = nil,
+        sha1: String? = nil,
+        sha256: String? = nil
+    ) {
+        self.paddedSize = paddedSize
+        self.fillByte = fillByte
+        self.crc32 = crc32
+        self.md5 = md5
+        self.sha1 = sha1
+        self.sha256 = sha256
+    }
 }
 
 /// Trailing padding metadata for trimmed ROM files.

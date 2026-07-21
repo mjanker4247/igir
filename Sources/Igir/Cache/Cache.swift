@@ -14,9 +14,9 @@ public struct CacheProps: Sendable {
 }
 
 /// An unbounded in-memory cache with optional gzip-compressed JSON persistence.
+/// Isolation is provided by the actor; per-key mutexing from the TypeScript port is omitted.
 public actor Cache<V: Codable & Sendable> {
     private var keyValues: [String: V] = [:]
-    private let keyedMutex = KeyedMutex(maxSize: 1000)
     private var hasChanged = false
     private var saveToFileTimeout: Timer?
     public let filePath: String?
@@ -35,40 +35,36 @@ public actor Cache<V: Codable & Sendable> {
 
     public func getFilePath() -> String? { filePath }
 
-    public func has(_ key: String) async -> Bool {
-        await keyedMutex.runExclusiveForKey(key) { keyValues[key] != nil }
+    public func has(_ key: String) -> Bool {
+        keyValues[key] != nil
     }
 
     public func keys() -> Set<String> { Set(keyValues.keys) }
 
     public func size() -> Int { keyValues.count }
 
-    public func get(_ key: String) async -> V? {
-        if let cached = getUnsafe(key) { return cached }
-        return await keyedMutex.runExclusiveForKey(key) { getUnsafe(key) }
+    public func get(_ key: String) -> V? {
+        keyValues[key]
     }
-
-    private func getUnsafe(_ key: String) -> V? { keyValues[key] }
 
     public func getOrCompute(
         _ key: String,
         runnable: @Sendable (String) async throws -> V,
         shouldRecompute: (@Sendable (V) async -> Bool)? = nil
     ) async throws -> V {
-        if let cached = getUnsafe(key),
-           shouldRecompute == nil || !(await shouldRecompute!(cached)) {
-            return cached
+        if let cached = keyValues[key] {
+            if let shouldRecompute {
+                if !(await shouldRecompute(cached)) {
+                    return cached
+                }
+            } else {
+                return cached
+            }
         }
 
-        return try await keyedMutex.runExclusiveForKey(key) {
-            if let existing = keyValues[key],
-               shouldRecompute == nil || !(await shouldRecompute!(existing)) {
-                return existing
-            }
-            let val = try await runnable(key)
-            setUnsafe(key, val)
-            return val
-        }
+        let val = try await runnable(key)
+        setValue(key, val)
+        return val
     }
 
     public func getOrComputeAllKeys(
@@ -77,22 +73,14 @@ public actor Cache<V: Codable & Sendable> {
     ) async throws -> [String: V] {
         if keys.isEmpty { return [:] }
 
-        let values = keys.map { getUnsafe($0) }
+        let values = keys.map { keyValues[$0] }
         if values.allSatisfy({ $0 != nil }) {
             return Dictionary(uniqueKeysWithValues: zip(keys, values.map { $0! }))
         }
 
-        await keyedMutex.acquireMultiple(keys)
-        defer { Task { await keyedMutex.releaseMultiple(keys) } }
-
-        let lockedValues = keys.map { keyValues[$0] }
-        if lockedValues.allSatisfy({ $0 != nil }) {
-            return Dictionary(uniqueKeysWithValues: zip(keys, lockedValues.map { $0! }))
-        }
-
         let computed = try await runnable()
         for (key, value) in computed {
-            setUnsafe(key, value)
+            setValue(key, value)
         }
         return computed
     }
@@ -104,33 +92,28 @@ public actor Cache<V: Codable & Sendable> {
     ) async throws -> V? {
         if keys.isEmpty { return nil }
 
-        let values = keys.map { getUnsafe($0) }
-        if let first = values.compactMap({ $0 }).first,
-           shouldRecompute == nil || !(await shouldRecompute!(first)) {
-            return first
-        }
-
-        await keyedMutex.acquireMultiple(keys)
-        defer { Task { await keyedMutex.releaseMultiple(keys) } }
-
-        let firstDefined = keys.compactMap { keyValues[$0] }.first
-        if let firstDefined,
-           shouldRecompute == nil || !(await shouldRecompute!(firstDefined)) {
-            return firstDefined
+        if let first = keys.compactMap({ keyValues[$0] }).first {
+            if let shouldRecompute {
+                if !(await shouldRecompute(first)) {
+                    return first
+                }
+            } else {
+                return first
+            }
         }
 
         let computed = try await runnable()
         for key in keys {
-            setUnsafe(key, computed)
+            setValue(key, computed)
         }
         return computed
     }
 
-    public func set(_ key: String, _ val: V) async {
-        await keyedMutex.runExclusiveForKey(key) { setUnsafe(key, val) }
+    public func set(_ key: String, _ val: V) {
+        setValue(key, val)
     }
 
-    private func setUnsafe(_ key: String, _ val: V) {
+    private func setValue(_ key: String, _ val: V) {
         let oldVal = keyValues[key]
         keyValues[key] = val
         if "\(val)" != "\(String(describing: oldVal))" {
@@ -138,20 +121,18 @@ public actor Cache<V: Codable & Sendable> {
         }
     }
 
-    public func delete(_ key: String) async {
-        await deleteMatching { $0 == key }
+    public func delete(_ key: String) {
+        deleteMatching { $0 == key }
     }
 
-    public func delete(matching pattern: NSRegularExpression) async {
-        await deleteMatching { pattern.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil }
+    public func delete(matching pattern: NSRegularExpression) {
+        deleteMatching { pattern.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil }
     }
 
-    private func deleteMatching(_ predicate: @Sendable (String) -> Bool) async {
-        await keyedMutex.runExclusiveGlobally {
-            for key in Array(keyValues.keys) where predicate(key) {
-                keyValues.removeValue(forKey: key)
-                hasChanged = true
-            }
+    private func deleteMatching(_ predicate: (String) -> Bool) {
+        for key in Array(keyValues.keys) where predicate(key) {
+            keyValues.removeValue(forKey: key)
+            hasChanged = true
         }
         saveWithTimeout()
     }
@@ -200,19 +181,19 @@ public actor Cache<V: Codable & Sendable> {
             try await FsUtil.mkdir(dirPath, recursive: true)
         }
 
-        let tempFile = try await FsUtil.mktemp(filePath)
+        let tempFile = try await FsUtil.mktemp(prefix: filePath)
         do {
             let compressed = try gzip(json)
             try compressed.write(to: URL(fileURLWithPath: tempFile))
 
             let tempCache = try await Cache<V>(props: CacheProps(filePath: tempFile)).load()
-            if tempCache.size() != keyValues.count {
+            if await tempCache.size() != keyValues.count {
                 try await FsUtil.rm(tempFile, force: true)
                 hasChanged = true
                 return
             }
 
-            try await FsUtil.mv(tempFile, filePath)
+            try await FsUtil.mv(oldPath: tempFile, newPath: filePath)
         } catch {
             try? await FsUtil.rm(tempFile, force: true)
             hasChanged = true
@@ -231,17 +212,24 @@ public actor Cache<V: Codable & Sendable> {
 /// Registry for save-on-exit caches.
 public actor CacheRegistry {
     public static let shared = CacheRegistry()
-    private var caches: [Any] = []
+    private var caches: [WeakCacheBox] = []
 
-    public func register(_ cache: Any) { caches.append(cache) }
+    public func register(_ cache: Cache<CacheValue>) {
+        caches.append(WeakCacheBox(cache))
+    }
 
     public func flushAll() async {
-        for cache in caches {
-            if let c = cache as? Cache<CacheValue> {
-                try? await c.save()
+        for box in caches {
+            if let cache = box.value {
+                try? await cache.save()
             }
         }
     }
+}
+
+private final class WeakCacheBox: @unchecked Sendable {
+    weak var value: Cache<CacheValue>?
+    init(_ value: Cache<CacheValue>) { self.value = value }
 }
 
 /// Placeholder type for CacheRegistry — FileCache defines the real CacheValue.
@@ -292,16 +280,5 @@ public enum CacheValuePayload: Codable, Sendable {
         case .archiveEntryProps(let a): try container.encode(a)
         case .romPaddingProps(let a): try container.encode(a)
         }
-    }
-}
-
-private extension KeyedMutex {
-    func runExclusiveForKey<T: Sendable>(
-        _ key: String,
-        _ body: @Sendable () async throws -> T
-    ) async rethrows -> T {
-        await acquire(key)
-        defer { Task { await release(key) } }
-        return try await body()
     }
 }

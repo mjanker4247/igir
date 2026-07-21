@@ -1,94 +1,118 @@
 import Foundation
 
-// Converted from src/modules/cleaners/inputSubdirectoriesDeleter.ts
+/// After all output files have been written, delete any empty subdirectories that had files moved
+/// out of them. This needs to happen after all writing has finished to guarantee that we're done
+/// reading input files from disk.
+public final class InputSubdirectoriesDeleter: Module {
+    private let options: Options
 
-
-
-
-    /// * After all output {@link File}s have been written, delete any empty subdirectories that had
-    ///  * {@link File}s moved out of them. This needs to happen after all writing has finished to guarantee
-    ///  * that we're done reading input {@link File}s from disk.
-public class InputSubdirectoriesDeleter extends Module {
-  private let options: Options
-  init(options: Options, progressBar: ProgressBar) {
-    super.init(progressBar: progressBar, loggerPrefix: InputSubdirectoriesDeleter.name)
-    self.options = options
-  }
-
-      /// * Delete empty input subdirectories that had {@link File}s moved out of them.
-  func delete(movedRoms: File[]) async throws -> string[] {
-    if (!self.options.shouldMove()) {
-      // We shouldn't do anything
-      return []
+    public init(options: Options, progressBar: ProgressBar) {
+        self.options = options
+        super.init(
+            progressBar: progressBar,
+            loggerPrefix: String(describing: InputSubdirectoriesDeleter.self)
+        )
     }
 
-    if (self.options.getMoveDeleteDirs() == MoveDeleteDirsMode.NEVER) {
-      // We shouldn't do anything
-      return []
-    }
-
-    if (movedRoms.count == 0 && self.options.getMoveDeleteDirs() != MoveDeleteDirsMode.ALWAYS) {
-      // We shouldn't do anything
-      return []
-    }
-
-    self.prefixedLogger.trace('deleting empty input subdirectories')
-    self.progressBar.setSymbol(ProgressBarSymbol.DELETING)
-    self.progressBar.resetProgress(0)
-    let dirsToMaybeDelete: Set<string>
-    if (self.options.getMoveDeleteDirs() == MoveDeleteDirsMode.ALWAYS) {
-      // Consider every subdirectory in the input directories
-      dirsToMaybeDelete = Set(await self.options.scanInputSubdirectories())
-    } else {
-      // Only consider subdirectories that had files moved out of them
-      dirsToMaybeDelete = Set(
-        movedRoms.map((movedRom) => NSStringPath.dirname(movedRom.getFilePath())),
-      )
-    }
-
-    let inputPathsNormalized = Set(
-      self.options.getInputPaths().map((inputPath) => NSStringPath.resolve(inputPath)),
-    )
-    let deletedDirs = await self.walkAndDelete([...dirsToMaybeDelete], [...inputPathsNormalized])
-    self.prefixedLogger.trace('done deleting empty input subdirectories')
-    return deletedDirs
-  }
-
-  private async walkAndDelete(
-    dirPaths: String[],
-    inputPathsNormalized: String[],
-  ) async throws -> string[] {
-    let deletedDirs = await AsyncUtil.filterLimit(
-      dirPaths,
-      Defaults.MAX_FS_THREADS,
-      func { dirPath: String in
-        try {
-          if ((await FsUtil.walk(dirPath, WalkMode.FILES)).count == 0) {
-            self.progressBar.incrementTotal(1)
-            self.progressBar.incrementInProgress(1)
-            await FsUtil.rm(dirPath, { recursive: true, force: true })
-            return true
-          }
-        } catch {
-          /* ignored */
+    /// Delete empty input subdirectories that had files moved out of them.
+    public func delete(movedRoms: [File]) async throws -> [String] {
+        guard options.shouldMove() else {
+            return []
         }
-        return false
-      },
-    )
-    let parentDirs = Set(
-      deletedDirs
-        .map((emptyDir) => NSStringPath.dirname(emptyDir))
-        .filter((parentDir) =>
-          inputPathsNormalized.some(
-            (inputPath) => parentDir.startsWith(inputPath) && parentDir != inputPath,
-          ),
-        ),
-    )
-    if (parentDirs.size == 0) {
-      return deletedDirs
+
+        if options.getMoveDeleteDirs() == .never {
+            return []
+        }
+
+        if movedRoms.isEmpty && options.getMoveDeleteDirs() != .always {
+            return []
+        }
+
+        prefixedLogger.trace("deleting empty input subdirectories")
+        progressBar.setSymbol(ProgressBarSymbol.deleting)
+        progressBar.resetProgress(0)
+
+        let dirsToMaybeDelete: Set<String>
+        if options.getMoveDeleteDirs() == .always {
+            // Consider every subdirectory in the input directories
+            dirsToMaybeDelete = Set(try await options.scanInputSubdirectories())
+        } else {
+            // Only consider subdirectories that had files moved out of them
+            dirsToMaybeDelete = Set(movedRoms.map {
+                ($0.getFilePath() as NSString).deletingLastPathComponent
+            })
+        }
+
+        let inputPathsNormalized = Set(
+            options.getInputPaths().map { ($0 as NSString).standardizingPath }
+        )
+        let deletedDirs = await walkAndDelete(
+            Array(dirsToMaybeDelete),
+            inputPathsNormalized: Array(inputPathsNormalized)
+        )
+
+        prefixedLogger.trace("done deleting empty input subdirectories")
+        return deletedDirs
     }
 
-    let deletedParentDirs = await self.walkAndDelete([...parentDirs], inputPathsNormalized)
-    return [...deletedDirs, ...deletedParentDirs]
-  }
+    private func walkAndDelete(
+        _ dirPaths: [String],
+        inputPathsNormalized: [String]
+    ) async -> [String] {
+        var deletedDirs: [String] = []
+
+        await withTaskGroup(of: String?.self) { group in
+            var iterator = dirPaths.makeIterator()
+            var running = 0
+            let limit = Defaults.maxFsThreads
+
+            func enqueue(_ dirPath: String) {
+                running += 1
+                group.addTask {
+                    do {
+                        let files = await FsUtil.walk(dirPath, walkMode: .files)
+                        if files.isEmpty {
+                            self.progressBar.incrementTotal(1)
+                            self.progressBar.incrementInProgress(1)
+                            try await FsUtil.rm(dirPath, force: true, recursive: true)
+                            return dirPath
+                        }
+                    } catch {
+                        // ignored
+                    }
+                    return nil
+                }
+            }
+
+            while running < limit, let dirPath = iterator.next() {
+                enqueue(dirPath)
+            }
+            for await deleted in group {
+                if let deleted {
+                    deletedDirs.append(deleted)
+                }
+                running -= 1
+                if let dirPath = iterator.next() {
+                    enqueue(dirPath)
+                }
+            }
+        }
+
+        let parentDirs = Set(
+            deletedDirs
+                .map { ($0 as NSString).deletingLastPathComponent }
+                .filter { parentDir in
+                    inputPathsNormalized.contains { inputPath in
+                        parentDir.hasPrefix(inputPath) && parentDir != inputPath
+                    }
+                }
+        )
+        guard !parentDirs.isEmpty else { return deletedDirs }
+
+        let deletedParentDirs = await walkAndDelete(
+            Array(parentDirs),
+            inputPathsNormalized: inputPathsNormalized
+        )
+        return deletedDirs + deletedParentDirs
+    }
 }

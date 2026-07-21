@@ -9,7 +9,7 @@ public final class StatusGenerator: Module {
         super.init(progressBar: progressBar, loggerPrefix: String(describing: StatusGenerator.self))
     }
 
-    public func generate(dat: DAT, candidates: [WriteCandidate]) -> DATStatus {
+    public func generate(dat: any DAT, candidates: [WriteCandidate]) -> DATStatus {
         prefixedLogger.trace("\(dat.getName()): generating ROM statuses")
         let datStatus = DATStatus(options: options, dat: dat, candidates: candidates)
         prefixedLogger.trace("\(dat.getName()): done generating ROM statuses")

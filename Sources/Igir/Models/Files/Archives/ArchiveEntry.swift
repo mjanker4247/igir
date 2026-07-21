@@ -141,5 +141,23 @@ public final class ArchiveEntry<A: Archive>: File, ArchiveEntryProtocol, @unchec
         guard super.equals(other), let other = other as? ArchiveEntry<A> else { return false }
         return getEntryPath() == other.getEntryPath()
     }
+
+    public func toEntryProps() -> [String: String] {
+        var props = toFileProps()
+        props["entryPath"] = entryPath
+        return props
+    }
+
+    public static func entryOfObject(archive: A, props: [String: String]) async throws -> ArchiveEntry<A> {
+        try await entryOf(ArchiveEntryProps(
+            archive: archive,
+            entryPath: props["entryPath"] ?? "",
+            size: props["size"].flatMap(Int.init),
+            crc32: props["crc32"],
+            md5: props["md5"],
+            sha1: props["sha1"],
+            sha256: props["sha256"]
+        ))
+    }
 }
 

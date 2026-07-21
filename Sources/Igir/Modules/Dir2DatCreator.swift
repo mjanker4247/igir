@@ -9,7 +9,7 @@ public final class Dir2DatCreator: Module {
         super.init(progressBar: progressBar, loggerPrefix: String(describing: Dir2DatCreator.self))
     }
 
-    public func create(dat: DAT, candidates: [WriteCandidate]) async throws -> String? {
+    public func create(dat: any DAT, candidates: [WriteCandidate]) async throws -> String? {
         guard options.shouldDir2Dat() else { return nil }
         guard !candidates.isEmpty else {
             prefixedLogger.trace("\(dat.getName()): no candidates to create dir2dat for")
@@ -17,20 +17,22 @@ public final class Dir2DatCreator: Module {
         }
 
         prefixedLogger.trace("\(dat.getName()): writing dir2dat")
-        await progressBar.setSymbol(.writing)
-        await progressBar.resetProgress(1)
+        progressBar.setSymbol(ProgressBarSymbol.writing)
+        progressBar.resetProgress(1)
 
-        var gamesToCandidates: [Game: [WriteCandidate]] = [:]
+        var gamesToCandidates: [String: [WriteCandidate]] = [:]
         for candidate in candidates where candidate.canWrite() {
-            gamesToCandidates[candidate.getGame(), default: []].append(candidate)
+            let key = candidate.getGame().hashCode()
+            gamesToCandidates[key, default: []].append(candidate)
         }
 
-        let gamesFromCandidates = gamesToCandidates.map { game, gameCandidates -> Game in
+        let gamesFromCandidates = gamesToCandidates.map { _, gameCandidates -> Game in
+            let game = gameCandidates[0].getGame()
             let roms = gameCandidates.first?.getRomsWithFiles().map { $0.getRom() }
-            return game.withProps(
+            return game.withProps(GameProps(
                 roms: roms?.filter { !($0 is Disk) },
-                disks: roms?.filter { $0 is Disk }
-            )
+                disks: roms?.compactMap { $0 as? Disk }
+            ))
         }
 
         let dir2datDir = options.getDir2DatOutput()
@@ -38,12 +40,12 @@ public final class Dir2DatCreator: Module {
             try await FsUtil.mkdir(dir2datDir, recursive: true)
         }
 
-        let header = IgirHeader(type: "dir2dat", dat: dat, options: options)
-        let dir2dat = LogiqxDAT(header: header, games: gamesFromCandidates)
+        let header = IgirHeader(datType: "dir2dat", originalDat: dat, options: options)
+        let dir2dat = LogiqxDAT(LogiqxDATProps(header: header, games: gamesFromCandidates))
         let dir2datContents = dir2dat.toXmlDat()
         let dir2datPath = (dir2datDir as NSString).appendingPathComponent(dir2dat.getFilename())
         prefixedLogger.info("\(dir2dat.getName()): creating dir2dat '\(dir2datPath)'")
-        try await FsUtil.writeFile(dir2datPath, contents: dir2datContents)
+        try FsUtil.writeFile(dir2datPath, data: dir2datContents)
         prefixedLogger.trace("\(dir2dat.getName()): done writing dir2dat")
         return dir2datPath
     }

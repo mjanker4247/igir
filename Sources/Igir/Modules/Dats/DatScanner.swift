@@ -32,7 +32,7 @@ public final class DatScanner: Scanner {
         progressBar.resetProgress(0)
 
         let datFilePaths = try await options.scanDatFilesWithoutExclusions { increment in
-            progressBar.incrementTotal(increment)
+            self.progressBar.incrementTotal(increment)
         }
         guard !datFilePaths.isEmpty else { return [] }
 
@@ -67,16 +67,16 @@ public final class DatScanner: Scanner {
         for datFile in datFiles {
             if datFile.isURL() {
                 do {
-                    prefixedLogger.trace("\(datFile): downloading")
+                    prefixedLogger.trace("\(datFile.toString()): downloading")
                     let downloadedDatFile = try await downloadDatUrl(datFile)
-                    prefixedLogger.trace("\(datFile): downloaded to '\(downloadedDatFile)'")
+                    prefixedLogger.trace("\(datFile.toString()): downloaded to '\(downloadedDatFile.toString())'")
                     let files = try await getFilesFromPaths(
                         [downloadedDatFile.getFilePath()],
                         checksumBitmask: ChecksumBitmask.none.rawValue
                     )
                     result.append(contentsOf: files)
                 } catch {
-                    throw IgirException("failed to download '\(datFile)': \(error)")
+                    throw IgirException("failed to download '\(datFile.toString())': \(error)")
                 }
             } else {
                 result.append(datFile)
@@ -105,23 +105,23 @@ public final class DatScanner: Scanner {
         progressBar.setSymbol(ProgressBarSymbol.datParsing)
 
         let parsed = try await mappableSemaphore.map(datFiles) { datFile in
-            progressBar.incrementInProgress()
-            let childBar = progressBar.addChildBar(options: SingleBarOptions(
+            self.progressBar.incrementInProgress(1)
+            let childBar = self.progressBar.addChildBar(options: SingleBarOptions(
                 name: datFile.toString(),
                 total: datFile.getSize(),
-                progressFormatter: FsUtil.sizeReadable
+                progressFormatter: { FsUtil.sizeReadable(Int64($0)) }
             ))
             defer { childBar.delete() }
 
             var dat: (any DAT)?
             do {
-                dat = try await parseDatFile(datFile)
+                dat = try await self.parseDatFile(datFile)
             } catch {
-                prefixedLogger.warn("\(datFile): failed to parse DAT file: \(error)")
+                self.prefixedLogger.warn("\(datFile.toString()): failed to parse DAT file: \(error)")
             }
-            progressBar.incrementCompleted()
+            self.progressBar.incrementCompleted(1)
 
-            if let dat, shouldFilterOut(dat) { return nil as (any DAT)? }
+            if let dat, self.shouldFilterOut(dat) { return nil as (any DAT)? }
             return dat
         }
 
@@ -134,15 +134,15 @@ public final class DatScanner: Scanner {
         var dat: (any DAT)?
 
         if dat == nil,
-           !(datFile is ArchiveEntry),
-           await FsUtil.isExecutable(datFile.getFilePath()) {
+           !(datFile is any ArchiveEntryProtocol),
+           FsUtil.isExecutable(datFile.getFilePath()) {
             dat = try await parseMameListxml(datFile)
         }
 
         if dat == nil {
             dat = try await datFile.createReadStream { readable in
-                let fileContents = try await BufferUtil.fromReadable(readable)
-                return try await parseDatContents(datFile, fileContents: fileContents)
+                let fileContents = try readable.readToEnd() ?? Data()
+                return try await self.parseDatContents(datFile: datFile, fileContents: fileContents)
             }
         }
 
@@ -165,13 +165,13 @@ public final class DatScanner: Scanner {
 
         let size = resolvedDat.getGames().flatMap { $0.getRoms() }.reduce(0) { $0 + $1.getSize() }
         prefixedLogger.trace(
-            "\(datFile): \(FsUtil.sizeReadable(size)) of \(IntlUtil.toLocaleString(resolvedDat.getGames().count)) game\(resolvedDat.getGames().count == 1 ? "" : "s"), \(IntlUtil.toLocaleString(resolvedDat.getParents().count)) parent\(resolvedDat.getParents().count == 1 ? "" : "s") parsed"
+            "\(datFile.toString()): \(FsUtil.sizeReadable(Int64(size))) of \(IntlUtil.toLocaleString(resolvedDat.getGames().count)) game\(resolvedDat.getGames().count == 1 ? "" : "s"), \(IntlUtil.toLocaleString(resolvedDat.getParents().count)) parent\(resolvedDat.getParents().count == 1 ? "" : "s") parsed"
         )
         return resolvedDat
     }
 
     private func parseMameListxml(_ mameExecutable: File) async throws -> (any DAT)? {
-        prefixedLogger.trace("\(mameExecutable): attempting to get ListXML from MAME executable")
+        prefixedLogger.trace("\(mameExecutable.toString()): attempting to get ListXML from MAME executable")
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: mameExecutable.getFilePath())
@@ -188,16 +188,16 @@ public final class DatScanner: Scanner {
             }
             let data = pipe.fileHandleForReading.readDataToEndOfFile()
             let fileContents = String(data: data, encoding: .utf8) ?? ""
-            return try await parseDatContents(mameExecutable, fileContents: fileContents)
+            return try await parseDatContents(datFile: mameExecutable, fileContents: fileContents)
         } catch {
-            prefixedLogger.trace("\(mameExecutable): failed to get ListXML from MAME executable: \(error)")
+            prefixedLogger.trace("\(mameExecutable.toString()): failed to get ListXML from MAME executable: \(error)")
             return nil
         }
     }
 
     private func parseDatContents(datFile: File, fileContents: some Collection<UInt8>) async throws -> (any DAT)? {
         if fileContents.isEmpty {
-            prefixedLogger.trace("\(datFile): file is empty")
+            prefixedLogger.trace("\(datFile.toString()): file is empty")
             return nil
         }
 
@@ -212,22 +212,22 @@ public final class DatScanner: Scanner {
         if let cmproDat = parseCmproDat(datFile, fileContents: stringContents) { return cmproDat }
         if let smdbParsed = try await parseSourceMaterialDatabase(datFile, fileContents: stringContents) { return smdbParsed }
 
-        prefixedLogger.trace("\(datFile): failed to parse DAT file")
+        prefixedLogger.trace("\(datFile.toString()): failed to parse DAT file")
         return nil
     }
 
-    private func parseXmlDat(datFile: File, fileContents: String) -> (any DAT)? {
-        prefixedLogger.trace("\(datFile): attempting to parse \(FsUtil.sizeReadable(fileContents.utf8.count)) of XML")
+    private func parseXmlDat(_ datFile: File, fileContents: String) -> (any DAT)? {
+        prefixedLogger.trace("\(datFile.toString()): attempting to parse \(FsUtil.sizeReadable(Int64(fileContents.utf8.count))) of XML")
 
         let datObject: DATObjectProps
         do {
             datObject = try DATObject.fromXmlString(fileContents)
         } catch {
-            prefixedLogger.trace("\(datFile): failed to parse DAT XML: \(error.localizedDescription.replacingOccurrences(of: "\n", with: ", "))")
+            prefixedLogger.trace("\(datFile.toString()): failed to parse DAT XML: \(error.localizedDescription.replacingOccurrences(of: "\n", with: ", "))")
             return nil
         }
 
-        prefixedLogger.trace("\(datFile): parsed XML, deserializing to DAT")
+        prefixedLogger.trace("\(datFile.toString()): parsed XML, deserializing to DAT")
 
         if datObject.datafile != nil {
             return LogiqxDAT.fromObject([:], props: DATProps(filePath: datFile.getFilePath()))
@@ -242,38 +242,38 @@ public final class DatScanner: Scanner {
             return SoftwareListDAT.fromObject([:])
         }
 
-        prefixedLogger.trace("\(datFile): parsed XML, but failed to find a known DAT root")
+        prefixedLogger.trace("\(datFile.toString()): parsed XML, but failed to find a known DAT root")
         return nil
     }
 
-    private func parseCmproDat(datFile: File, fileContents: String) -> (any DAT)? {
+    private func parseCmproDat(_ datFile: File, fileContents: String) -> (any DAT)? {
         let validation = try! NSRegularExpression(pattern: #"^(clrmamepro|game|resource) \(\r?\n(\s.+\r?\n)+\)$"#, options: [.anchorsMatchLines])
         let range = NSRange(fileContents.startIndex..., in: fileContents)
         guard validation.firstMatch(in: fileContents, range: range) != nil else { return nil }
 
-        prefixedLogger.trace("\(datFile): attempting to parse CMPro DAT")
-        // CMPro parser migration is pending; skip until CmProParser is available in Swift.
-        prefixedLogger.trace("\(datFile): CMPro DAT parsing not yet available in Swift")
+        prefixedLogger.trace("\(datFile.toString()): attempting to parse CMPro DAT")
+        // CmProParser is not ported yet; CMPro DAT files are skipped.
+        prefixedLogger.trace("\(datFile.toString()): CMPro DAT parsing not yet available")
         return nil
     }
 
     private func parseSourceMaterialDatabase(datFile: File, fileContents: String) async throws -> (any DAT)? {
-        prefixedLogger.trace("\(datFile): attempting to parse SMDB")
+        prefixedLogger.trace("\(datFile.toString()): attempting to parse SMDB")
 
         let rows: [SmdbRow]
         do {
             rows = try Self.parseSourceMaterialTsv(fileContents)
         } catch {
-            prefixedLogger.trace("\(datFile): failed to parse SMDB: \(error)")
+            prefixedLogger.trace("\(datFile.toString()): failed to parse SMDB: \(error)")
             return nil
         }
 
         guard !rows.isEmpty else {
-            prefixedLogger.trace("\(datFile): failed to parse SMDB, file has no rows")
+            prefixedLogger.trace("\(datFile.toString()): failed to parse SMDB, file has no rows")
             return nil
         }
 
-        prefixedLogger.trace("\(datFile): parsed SMDB, deserializing to DAT")
+        prefixedLogger.trace("\(datFile.toString()): parsed SMDB, deserializing to DAT")
 
         let rowNamesToRows = GameGrouper.groupMultiDiscGames(rows) { row in
             row.name.replacingOccurrences(of: #"\.[^.]*$"#, with: "", options: .regularExpression)
@@ -290,7 +290,7 @@ public final class DatScanner: Scanner {
                     sha256: row.sha256
                 ))
             }
-            return Game(GameProps(name: gameName, description: gameName, roms: roms))
+            return Game(GameProps(name: gameName, roms: roms, description: gameName))
         }
 
         let datName = datFile.getExtractedFilePath().split(separator: "/").last.map(String.init)?
@@ -333,24 +333,32 @@ public final class DatScanner: Scanner {
 
     private func shouldFilterOut(_ dat: any DAT) -> Bool {
         let datNameRegex = options.getDatNameRegex()
-        if let datNameRegex, datNameRegex.allSatisfy({ !$0.firstMatch(in: dat.getName(), range: NSRange(dat.getName().startIndex..., in: dat.getName())).flatMap({ _ in true }) ?? false }) {
+        if let datNameRegex, datNameRegex.allSatisfy({
+            $0.firstMatch(in: dat.getName(), range: NSRange(dat.getName().startIndex..., in: dat.getName())) == nil
+        }) {
             return true
         }
 
         if let datNameRegexExclude = options.getDatNameRegexExclude(),
-           datNameRegexExclude.contains(where: { $0.firstMatch(in: dat.getName(), range: NSRange(dat.getName().startIndex..., in: dat.getName())) != nil }) {
+           datNameRegexExclude.contains(where: {
+               $0.firstMatch(in: dat.getName(), range: NSRange(dat.getName().startIndex..., in: dat.getName())) != nil
+           }) {
             return true
         }
 
         guard let datDescription = dat.getDescription() else { return false }
 
         if let datDescriptionRegex = options.getDatDescriptionRegex(),
-           datDescriptionRegex.allSatisfy({ $0.firstMatch(in: datDescription, range: NSRange(datDescription.startIndex..., in: datDescription)) == nil }) {
+           datDescriptionRegex.allSatisfy({
+               $0.firstMatch(in: datDescription, range: NSRange(datDescription.startIndex..., in: datDescription)) == nil
+           }) {
             return true
         }
 
         if let datDescriptionRegexExclude = options.getDatDescriptionRegexExclude(),
-           datDescriptionRegexExclude.contains(where: { $0.firstMatch(in: datDescription, range: NSRange(datDescription.startIndex..., in: datDescription)) != nil }) {
+           datDescriptionRegexExclude.contains(where: {
+               $0.firstMatch(in: datDescription, range: NSRange(datDescription.startIndex..., in: datDescription)) != nil
+           }) {
             return true
         }
 
@@ -359,11 +367,6 @@ public final class DatScanner: Scanner {
 }
 
 private extension Array {
-    func uniqued<T: Hashable>(by keyPath: KeyPath<Element, T>) -> [Element] {
-        var seen = Set<T>()
-        return filter { seen.insert($0[keyPath: keyPath]).inserted }
-    }
-
     func uniqued(by keyFunc: (Element) -> String) -> [Element] {
         var seen = Set<String>()
         return filter { seen.insert(keyFunc($0)).inserted }

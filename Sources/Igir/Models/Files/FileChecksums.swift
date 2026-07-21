@@ -12,6 +12,14 @@ public struct ChecksumBitmask: OptionSet, Codable, Sendable {
     public static let md5 = ChecksumBitmask(rawValue: 0x010)
     public static let sha1 = ChecksumBitmask(rawValue: 0x100)
     public static let sha256 = ChecksumBitmask(rawValue: 0x1000)
+
+    public static let all: [ChecksumBitmask] = [.crc32, .md5, .sha1, .sha256]
+}
+
+extension ChecksumBitmask {
+    public var name: String? {
+        ChecksumBitmaskName.allCases.first { $0 != .none && intersection($0.value) == $0.value }?.rawValue
+    }
 }
 
 public enum ChecksumBitmaskName: String, CaseIterable, Sendable {
@@ -81,7 +89,7 @@ public struct ChecksumValues: ChecksumProps, Codable, Equatable, Sendable {
     }
 }
 
-/// Hashing implementation lives in `FileChecksumsService` (not yet migrated).
+/// Checksum hashing delegated to `FileChecksumsService`.
 public enum FileChecksums {
     public typealias ReadCallback = (_ progress: Int, _ total: Int?) -> Void
 

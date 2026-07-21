@@ -157,7 +157,7 @@ public final class TZWriter: @unchecked Sendable {
         try fileHandle.close()
     }
 
-    // MARK: - Header builders (mirrors packages/torrentzip/src/tzWriter.ts)
+    // Header builders for TorrentZip central directory / local file headers.
 
     private func localFileHeader(
         filename: String,
@@ -206,7 +206,7 @@ public final class TZWriter: @unchecked Sendable {
         compressedSize: UInt64? = nil,
         uncompressedSize: UInt64? = nil
     ) -> Data {
-        var header = localFileHeader(
+      let header = localFileHeader(
             filename: filename, crc32: crc32,
             compressedSize: compressedSize, uncompressedSize: uncompressedSize
         )

@@ -1,7 +1,7 @@
 import CSV
 import Foundation
 
-/// CSV generation backed by yaslab/CSV.swift (replaces @fast-csv/format).
+/// CSV generation backed by yaslab/CSV.swift.
 public enum CSVExporter {
     public static func writeToString(rows: [[String]], headers: [String]? = nil) async throws -> String {
         let output = OutputStream.toMemory()

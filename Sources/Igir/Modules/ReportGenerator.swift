@@ -17,12 +17,12 @@ public final class ReportGenerator: Module {
         prefixedLogger.trace("generating report")
 
         let reportPath = options.getReportOutput()
-        let hasAnyGamesFoundAtAll = datStatuses.contains { $0.anyGamesFound(options) }
+        let hasAnyGamesFoundAtAll = datStatuses.contains { $0.anyGamesFound(options: options) }
 
         let matchedFileCsvs = try await datStatuses
-            .filter { $0.anyGamesFound(options) || !hasAnyGamesFoundAtAll }
+            .filter { $0.anyGamesFound(options: options) || !hasAnyGamesFoundAtAll }
             .sorted { $0.getDATName().localizedCompare($1.getDATName()) == .orderedAscending }
-            .asyncMap { try await $0.toCsv(options) }
+            .asyncMap { try await $0.toCsv(options: options) }
             .filter { !$0.isEmpty }
             .enumerated()
             .map { idx, csv -> String in
@@ -44,9 +44,9 @@ public final class ReportGenerator: Module {
             .uniqued()
             .sorted()
 
-        let duplicateCsv = try await DATStatus.filesToCsv(duplicateFilePaths, status: .duplicate)
-        let unusedCsv = try await DATStatus.filesToCsv(unusedFilePaths, status: .unused)
-        let cleanedCsv = try await DATStatus.filesToCsv(cleanedOutputFiles, status: .deleted)
+        let duplicateCsv = try await DATStatus.filesToCsv(filePaths: duplicateFilePaths, status: .duplicate)
+        let unusedCsv = try await DATStatus.filesToCsv(filePaths: unusedFilePaths, status: .unused)
+        let cleanedCsv = try await DATStatus.filesToCsv(filePaths: cleanedOutputFiles, status: .deleted)
 
         prefixedLogger.info("writing report '\(reportPath)'")
         let reportPathDir = (reportPath as NSString).deletingLastPathComponent
@@ -55,23 +55,18 @@ public final class ReportGenerator: Module {
         }
 
         let rows = (matchedFileCsvs + [duplicateCsv, unusedCsv, cleanedCsv]).filter { !$0.isEmpty }
-        try await FsUtil.writeFile(reportPath, contents: rows.joined(separator: "\n"))
+        try FsUtil.writeFile(reportPath, data: rows.joined(separator: "\n"))
         prefixedLogger.trace(
             "wrote \(IntlUtil.toLocaleString(datStatuses.count)) CSV row\(datStatuses.count == 1 ? "" : "s"): \(reportPath)"
         )
 
         prefixedLogger.trace("done generating report")
-        await progressBar.finish(reportPath)
-        await progressBar.freeze()
+        progressBar.finish(reportPath)
+        progressBar.freeze()
     }
 }
 
 private extension Array {
-    func uniqued<T: Hashable>(by keyPath: KeyPath<Element, T>) -> [Element] {
-        var seen = Set<T>()
-        return filter { seen.insert($0[keyPath: keyPath]).inserted }
-    }
-
     func uniqued() -> [Element] where Element: Hashable {
         var seen = Set<Element>()
         return filter { seen.insert($0).inserted }

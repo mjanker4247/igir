@@ -339,8 +339,7 @@ public final class Terminal: @unchecked Sendable {
 }
 
 public let terminal: Terminal = {
-    let isTest = ProcessInfo.processInfo.environment["NODE_ENV"] == "test"
-        || ProcessInfo.processInfo.environment["IGIR_TEST"] == "1"
+    let isTest = ProcessInfo.processInfo.environment["IGIR_TEST"] == "1"
     if isTest {
         return Terminal(stream: NullTerminalStream())
     }

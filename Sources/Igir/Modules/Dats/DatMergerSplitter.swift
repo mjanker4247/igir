@@ -49,7 +49,7 @@ public final class DatMergerSplitter: Module {
             game.withProps(GameProps(
                 roms: game.getRoms()
                     .filter { $0.getStatus() != .nodump }
-                    .uniqued(by: \.getName),
+                    .uniqued(by: { $0.getName() }),
                 disks: game.getDisks().filter { $0.getStatus() != .nodump }
             ))
         }
@@ -57,7 +57,7 @@ public final class DatMergerSplitter: Module {
         if mergeMode == .fullNonMerged {
             games = games.map { game in
                 let deviceRoms = game.getDeviceRefs()
-                    .map(\.getName)
+                    .map { $0.getName() }
                     .uniqued()
                     .compactMap { gameNamesToGames[$0] }
                     .flatMap { $0.getRoms().filter { $0.getStatus() != .nodump } }
@@ -135,9 +135,9 @@ public final class DatMergerSplitter: Module {
                 ))
             }
         }
-        let allRomsDeduplicated = (cloneRoms + parentGames.flatMap { $0.getRoms() }).uniqued(by: \.hashCode)
+        let allRomsDeduplicated = (cloneRoms + parentGames.flatMap { $0.getRoms() }).uniqued(by: { $0.hashCode() })
         let cloneDisks = cloneGames.flatMap { $0.getDisks() }
-        let allDisksDeduplicated = (cloneDisks + parentGames.flatMap { $0.getDisks() }).uniqued(by: \.getName)
+        let allDisksDeduplicated = (cloneDisks + parentGames.flatMap { $0.getDisks() }).uniqued(by: { $0.getName() })
 
         guard let firstParent = parentGames.first else { return [] }
         return [firstParent.withProps(GameProps(roms: allRomsDeduplicated, disks: allDisksDeduplicated))]
@@ -158,9 +158,9 @@ public final class DatMergerSplitter: Module {
 }
 
 private extension Array {
-    func uniqued<T: Hashable>(by keyPath: KeyPath<Element, T>) -> [Element] {
+    func uniqued<T: Hashable>(by key: (Element) -> T) -> [Element] {
         var seen = Set<T>()
-        return filter { seen.insert($0[keyPath: keyPath]).inserted }
+        return filter { seen.insert(key($0)).inserted }
     }
 }
 

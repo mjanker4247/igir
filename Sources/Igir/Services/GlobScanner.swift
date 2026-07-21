@@ -1,7 +1,7 @@
 import Foundation
 import Glob
 
-/// File path globbing backed by swift-glob (replaces fast-glob).
+/// File path globbing backed by swift-glob.
 public enum GlobScanner {
     public static func scanPaths(
         _ patterns: [String],
@@ -127,7 +127,7 @@ public enum GlobScanner {
         return pattern
     }
 
-    /// Mirrors fast-glob escaping from the TypeScript Options.sanitizeGlobPattern.
+    /// Escapes glob metacharacters for use in literal path segments.
     private static func sanitizeGlobPattern(_ globPattern: String) -> String {
         var pattern = globPattern
         #if os(Windows)

@@ -2,6 +2,10 @@ import Foundation
 
 public struct DATProps: Sendable {
     public var filePath: String?
+
+    public init(filePath: String? = nil) {
+        self.filePath = filePath
+    }
 }
 
 /// Base protocol for DAT classes.

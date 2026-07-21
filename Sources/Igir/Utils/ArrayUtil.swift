@@ -38,7 +38,7 @@ public enum ArrayUtil {
     public static func reduceUnique<T: Hashable>() -> ([T], T, Int, [T]) -> [T] {
         { _, _, idx, array in
             if idx == 0 {
-                return array.uniqued()
+                return Array(array.uniqued())
             }
             return array
         }
@@ -46,7 +46,7 @@ public enum ArrayUtil {
 
     /// Return unique elements preserving order.
     public static func unique<T: Hashable>(_ array: [T]) -> [T] {
-        array.uniqued()
+        Array(array.uniqued())
     }
 
     /// Return unique elements by mapped key preserving order.

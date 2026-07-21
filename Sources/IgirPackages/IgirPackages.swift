@@ -5,4 +5,4 @@
 @_exported import IgirZlib
 @_exported import IgirZstd
 
-/// Umbrella module re-exporting all Igir native packages migrated from TypeScript.
+/// Umbrella module re-exporting native package wrappers (zip, torrentzip, zlib, zstd, chdman, dolphin-tool).

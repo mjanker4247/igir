@@ -9,7 +9,7 @@ public final class CandidatePostProcessor: Module {
         super.init(progressBar: progressBar, loggerPrefix: String(describing: CandidatePostProcessor.self))
     }
 
-    public func process(dat: DAT, candidates: [WriteCandidate]) async -> [WriteCandidate] {
+    public func process(dat: any DAT, candidates: [WriteCandidate]) async -> [WriteCandidate] {
         guard !candidates.isEmpty else {
             prefixedLogger.trace("\(dat.getName()): no candidates to post-process")
             return candidates

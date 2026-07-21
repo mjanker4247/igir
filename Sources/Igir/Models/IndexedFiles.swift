@@ -11,10 +11,10 @@ public struct AllChecksums: Sendable {
 
 /// Lookup table of files indexed by checksum.
 public final class IndexedFiles: @unchecked Sendable {
-    private let crc32: ChecksumsToFiles
-    private let md5: ChecksumsToFiles
-    private let sha1: ChecksumsToFiles
-    private let sha256: ChecksumsToFiles
+    private var crc32: ChecksumsToFiles
+    private var md5: ChecksumsToFiles
+    private var sha1: ChecksumsToFiles
+    private var sha256: ChecksumsToFiles
     private var cachedFiles: [File]?
 
     private init(crc32: ChecksumsToFiles, md5: ChecksumsToFiles, sha1: ChecksumsToFiles, sha256: ChecksumsToFiles) {
@@ -22,6 +22,20 @@ public final class IndexedFiles: @unchecked Sendable {
         self.md5 = md5
         self.sha1 = sha1
         self.sha256 = sha256
+    }
+
+    /// Sort duplicate files within each checksum bucket (used by RomIndexer preferences).
+    public func sortFiles(by areInIncreasingOrder: (File, File) -> Bool) {
+        func sortMap(_ map: inout ChecksumsToFiles) {
+            for key in Array(map.keys) {
+                map[key]?.sort(by: areInIncreasingOrder)
+            }
+        }
+        sortMap(&crc32)
+        sortMap(&md5)
+        sortMap(&sha1)
+        sortMap(&sha256)
+        cachedFiles = nil
     }
 
     public static func fromFiles(_ files: [File]) -> IndexedFiles {
@@ -86,7 +100,7 @@ public final class IndexedFiles: @unchecked Sendable {
 
     public func getFiles() -> [File] {
         if let cachedFiles { return cachedFiles }
-        let all = (crc32.values + md5.values + sha1.values + sha256.values).flatMap { $0 }
+        let all = [crc32, md5, sha1, sha256].flatMap { $0.values.flatMap { $0 } }
         var seen = Set<String>()
         let unique = all.filter { file in
             let key = file.toString()
@@ -113,7 +127,16 @@ public final class IndexedFiles: @unchecked Sendable {
     }
 
     public func findFiles(rom: ROM?) -> [File] {
-        findFiles(rom: rom, checksums: rom)
+        guard let rom else { return [] }
+        let checksums = ROMProps(
+            name: rom.getName(),
+            size: rom.getSize(),
+            crc32: rom.getCrc32(),
+            md5: rom.getMd5(),
+            sha1: rom.getSha1(),
+            sha256: rom.getSha256()
+        )
+        return findFiles(rom: rom, checksums: checksums)
     }
 
     private func findFiles(rom: ROM?, checksums: ChecksumProps & Sendable) -> [File] {

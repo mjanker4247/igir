@@ -1,4 +1,5 @@
 import Foundation
+import IgirPackages
 
 /// Persistent cache of file metadata keyed by file path or checksum.
 public final class FileCache: @unchecked Sendable {
@@ -13,9 +14,11 @@ public final class FileCache: @unchecked Sendable {
         case tzValidation = "Z"
     }
 
+    private static let validationResultVersion = 3
+
     private var cache = Cache<CacheValue>()
     private var enabled = true
-    private let prefixedLogger = Logger.shared.child("FileCache")
+    private let prefixedLogger = logger.child("FileCache")
 
     public init() {}
 
@@ -61,15 +64,24 @@ public final class FileCache: @unchecked Sendable {
     ) async throws -> File {
         let stats = try await FsUtil.stat(filePath)
         let cacheKey = getCacheKey(filePath: filePath, fileSubIdentifier: nil, valueType: .fileChecksums)
+        let bitmask = ChecksumBitmask(rawValue: checksumBitmask) ?? .crc32
 
         var computedFile: File?
         let cachedValue = try await cache.getOrCompute(cacheKey) { _ in
             let checksums = try await FileChecksums.hashFile(
                 filePath,
-                checksumBitmask: ChecksumBitmask(rawValue: checksumBitmask) ?? .crc32,
+                checksumBitmask: bitmask,
                 callback: callback
             )
-            computedFile = try await File.fileOf(filePath: filePath, checksums: checksums, checksumBitmask: checksumBitmask)
+            computedFile = try await File.fileOf(FileProps(
+                filePath: filePath,
+                size: stats.size,
+                checksumBitmask: bitmask,
+                crc32: checksums.crc32,
+                md5: checksums.md5,
+                sha1: checksums.sha1,
+                sha256: checksums.sha256
+            ))
             return CacheValue(
                 fileSize: stats.size,
                 modifiedTimeSec: stats.mtimeS,
@@ -107,14 +119,16 @@ public final class FileCache: @unchecked Sendable {
             fileSubIdentifier: String(describing: type(of: archive)),
             valueType: .archiveChecksums
         )
+        let bitmask = ChecksumBitmask(rawValue: checksumBitmask) ?? .crc32
 
         var computedEntries: [ArchiveEntry<A>]?
         let cachedValue = try await cache.getOrCompute(cacheKey) { _ in
-            computedEntries = try await archive.getArchiveEntries(
-                checksumBitmask: checksumBitmask,
+            let rawEntries = try await archive.getArchiveEntries(
+                checksumBitmask: bitmask,
                 callback: callback,
                 shouldForceChecksumCalculation: shouldForceChecksumCalculation
-            ) as? [ArchiveEntry<A>]
+            )
+            computedEntries = rawEntries.compactMap { $0 as? ArchiveEntry<A> }
             return CacheValue(
                 fileSize: stats.size,
                 modifiedTimeSec: stats.mtimeS,
@@ -222,7 +236,7 @@ public final class FileCache: @unchecked Sendable {
             cacheKeys = [getCacheKey(filePath: file.getFilePath(), fileSubIdentifier: nil, valueType: .romPadding)]
         }
 
-        let activeChecksums = ChecksumBitmask.allCases.filter { file.getChecksumBitmask() & $0.rawValue != 0 }
+        let activeChecksums = ChecksumBitmask.all.filter { file.getChecksumBitmask().contains($0) }
         let cachedResults = try await cache.getOrComputeAllKeys(cacheKeys) {
             let paddings = try await ROMPadding.paddingsFromFile(file, callback: callback)
             let paddingProps = paddings.map { $0.toROMPaddingProps() }
@@ -270,7 +284,6 @@ public final class FileCache: @unchecked Sendable {
         guard await FsUtil.exists(zip.getFilePath()) else { return .invalid }
 
         let stats = try await FsUtil.stat(zip.getFilePath())
-        let currentVersion = ValidationResult.allCases.count
         let cacheKey = getCacheKey(filePath: zip.getFilePath(), fileSubIdentifier: nil, valueType: .tzValidation)
 
         let cachedValue = try await cache.getOrCompute(cacheKey) { _ in
@@ -283,23 +296,23 @@ public final class FileCache: @unchecked Sendable {
             return CacheValue(
                 fileSize: stats.size,
                 modifiedTimeSec: stats.mtimeS,
-                version: currentVersion,
-                value: .string(result.rawValue)
+                version: Self.validationResultVersion,
+                value: .string(String(result.rawValue))
             )
         } shouldRecompute: { cached in
             if shouldForceRecompute { return true }
             if cached.fileSize != stats.size { return true }
             if cached.modifiedTimeSec != stats.mtimeS { return true }
             guard case .string(let key) = cached.value else { return true }
-            guard ValidationResult(rawValue: key) != nil else { return true }
-            if ValidationResult(rawValue: key) == .invalid {
-                return cached.version != currentVersion
+            guard let result = ValidationResult(rawValue: Int(key) ?? -1) else { return true }
+            if result == .invalid {
+                return cached.version != Self.validationResultVersion
             }
             return false
         }
 
         guard case .string(let key) = cachedValue.value,
-              let result = ValidationResult(rawValue: key) else {
+              let result = ValidationResult(rawValue: Int(key) ?? -1) else {
             return .invalid
         }
         return result
@@ -313,7 +326,7 @@ public final class FileCache: @unchecked Sendable {
             (.sha256, file.getSha256()),
         ]
         return entries.compactMap { bitmask, checksum in
-            guard file.getChecksumBitmask() & bitmask.rawValue != 0, let checksum else { return nil }
+            guard file.getChecksumBitmask().contains(bitmask), let checksum else { return nil }
             return getCacheKey(filePath: "", fileSubIdentifier: checksum, valueType: valueType)
         }
     }

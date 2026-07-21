@@ -1,4 +1,4 @@
-// Dolphin-backed implementation. Ported from packages/dolphin-tool/binding.cpp.
+// Dolphin-backed implementation. C API binding for Dolphin Tool.
 
 #if IGIR_HAS_DOLPHIN_TOOL
 

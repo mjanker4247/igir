@@ -21,8 +21,8 @@ public final class FileFactory: @unchecked Sendable {
     ) async throws -> [File] {
         let entryBitmask = entryChecksumBitmask ?? fileChecksumBitmask
 
-        if URLUtil.canParse(filePath) {
-            return [try await File.fileOf(filePath: filePath)]
+        if UrlUtil.canParse(filePath) {
+            return [try await File.fileOf(FileProps(filePath: filePath))]
         }
 
         if !Self.isExtensionArchive(filePath) {
@@ -42,7 +42,7 @@ public final class FileFactory: @unchecked Sendable {
                 return [try await fileFrom(filePath, checksumBitmask: fileChecksumBitmask, callback: callback)]
             }
 
-            var entries: [ArchiveEntry<Archive>] = []
+            var entries: [ArchiveEntry<ArchiveBase>] = []
             var wasAnyParsed = false
             for archive in archives {
                 if let result = try await entriesFromArchive(
@@ -79,14 +79,29 @@ public final class FileFactory: @unchecked Sendable {
     }
 
     public func archiveFileFrom(
-        _ archiveEntry: ArchiveEntry<Archive>,
+        _ archiveEntry: ArchiveEntry<ArchiveBase>,
         checksumBitmask: Int,
         callback: FileChecksums.ReadCallback? = nil
     ) async throws -> ArchiveFile {
-        ArchiveFile(
-            archiveEntry,
-            try await fileFrom(archiveEntry.getFilePath(), checksumBitmask: checksumBitmask, callback: callback)
-        )
+        let file = try await fileFrom(archiveEntry.getFilePath(), checksumBitmask: checksumBitmask, callback: callback)
+        return ArchiveFile(archiveEntry, fileProps: FileProps(
+            filePath: file.getFilePath(),
+            size: file.getSize(),
+            checksumBitmask: file.getChecksumBitmask(),
+            crc32: file.getCrc32(),
+            crc32WithoutHeader: file.getCrc32WithoutHeader(),
+            md5: file.getMd5(),
+            md5WithoutHeader: file.getMd5WithoutHeader(),
+            sha1: file.getSha1(),
+            sha1WithoutHeader: file.getSha1WithoutHeader(),
+            sha256: file.getSha256(),
+            sha256WithoutHeader: file.getSha256WithoutHeader(),
+            symlinkSource: file.getSymlinkSource(),
+            fileHeader: file.getFileHeader(),
+            paddings: file.getPaddings(),
+            patch: file.getPatch(),
+            canBeCandidateInput: file.getCanBeCandidateInput()
+        ))
     }
 
     public func entriesFromArchive<A: Archive>(
@@ -105,14 +120,14 @@ public final class FileFactory: @unchecked Sendable {
                 shouldForceChecksumCalculation: shouldForceChecksumCalculation
             )
         } catch {
-            Logger.shared.warn(
+            logger.warn(
                 "\(archive.getFilePath()): failed to parse \(archive.getExtension()) file: \(error)"
             )
             return nil
         }
     }
 
-    private func archiveFromArchiveExtension(_ filePath: String, fileExt: String? = nil) -> [Archive] {
+    private func archiveFromArchiveExtension(_ filePath: String, fileExt: String? = nil) -> [ArchiveBase] {
         let ext = fileExt ?? filePath.replacingOccurrences(
             of: #"^.+?(?=(\.[a-zA-Z0-9]+)+$)"#,
             with: "",
@@ -120,24 +135,24 @@ public final class FileFactory: @unchecked Sendable {
         )
         let lower = ext.lowercased()
 
-        if Zip.extensions.contains(where: { lower.hasSuffix($0) }) { return [Zip(filePath)] }
-        if Tar.extensions.contains(where: { lower.hasSuffix($0) }) { return [Tar(filePath)] }
-        if Rar.extensions.contains(where: { lower.hasSuffix($0) }) { return [Rar(filePath)] }
-        if Gzip.extensions.contains(where: { lower.hasSuffix($0) }) { return [Gzip(filePath)] }
-        if SevenZip.extensions.contains(where: { lower.hasSuffix($0) }) { return [SevenZip(filePath)] }
-        if ZArchive.extensions.contains(where: { lower.hasSuffix($0) }) { return [ZArchive(filePath)] }
-        if ZipSpanned.extensions.contains(where: { lower.hasSuffix($0) }) { return [ZipSpanned(filePath)] }
-        if ZipX.extensions.contains(where: { lower.hasSuffix($0) }) { return [ZipX(filePath)] }
-        if Cso.extensions.contains(where: { lower.hasSuffix($0) }) { return [Cso(filePath)] }
-        if Dax.extensions.contains(where: { lower.hasSuffix($0) }) { return [Dax(filePath)] }
-        if Zso.extensions.contains(where: { lower.hasSuffix($0) }) { return [Zso(filePath)] }
-        if Gcz.extensions.contains(where: { lower.hasSuffix($0) }) { return [Gcz(filePath)] }
-        if Rvz.extensions.contains(where: { lower.hasSuffix($0) }) { return [Rvz(filePath)] }
-        if Wia.extensions.contains(where: { lower.hasSuffix($0) }) { return [Wia(filePath)] }
-        if Chd.extensions.contains(where: { lower.hasSuffix($0) }) {
+        if Zip.getExtensions().contains(where: { lower.hasSuffix($0) }) { return [Zip(filePath)] }
+        if Tar.getExtensions().contains(where: { lower.hasSuffix($0) }) { return [Tar(filePath)] }
+        if Rar.getExtensions().contains(where: { lower.hasSuffix($0) }) { return [Rar(filePath)] }
+        if Gzip.getExtensions().contains(where: { lower.hasSuffix($0) }) { return [Gzip(filePath)] }
+        if SevenZip.getExtensions().contains(where: { lower.hasSuffix($0) }) { return [SevenZip(filePath)] }
+        if Z.getExtensions().contains(where: { lower.hasSuffix($0) }) { return [Z(filePath)] }
+        if ZipSpanned.getExtensions().contains(where: { lower.hasSuffix($0) }) { return [ZipSpanned(filePath)] }
+        if ZipX.getExtensions().contains(where: { lower.hasSuffix($0) }) { return [ZipX(filePath)] }
+        if Cso.getExtensions().contains(where: { lower.hasSuffix($0) }) { return [Cso(filePath)] }
+        if Dax.getExtensions().contains(where: { lower.hasSuffix($0) }) { return [Dax(filePath)] }
+        if Zso.getExtensions().contains(where: { lower.hasSuffix($0) }) { return [Zso(filePath)] }
+        if Gcz.getExtensions().contains(where: { lower.hasSuffix($0) }) { return [Gcz(filePath)] }
+        if Rvz.getExtensions().contains(where: { lower.hasSuffix($0) }) { return [Rvz(filePath)] }
+        if Wia.getExtensions().contains(where: { lower.hasSuffix($0) }) { return [Wia(filePath)] }
+        if Chd.getExtensions().contains(where: { lower.hasSuffix($0) }) {
             return [ChdBinCue(filePath), ChdGdi(filePath), ChdRaw(filePath)]
         }
-        if NkitIso.extensions.contains(where: { lower.hasSuffix($0) }) { return [NkitIso(filePath)] }
+        if NkitIso.getExtensions().contains(where: { lower.hasSuffix($0) }) { return [NkitIso(filePath)] }
         return []
     }
 
@@ -145,7 +160,7 @@ public final class FileFactory: @unchecked Sendable {
         _ filePath: String,
         checksumBitmask: Int,
         callback: FileChecksums.ReadCallback?
-    ) async throws -> [ArchiveEntry<Archive>]? {
+    ) async throws -> [ArchiveEntry<ArchiveBase>]? {
         let signature: FileSignature?
         do {
             let file = try await fileFrom(filePath, checksumBitmask: checksumBitmask, callback: callback)
@@ -159,7 +174,7 @@ public final class FileFactory: @unchecked Sendable {
         let archives = archiveFromArchiveExtension(filePath, fileExt: signature.getExtension())
         if archives.isEmpty { return nil }
 
-        var entries: [ArchiveEntry<Archive>] = []
+        var entries: [ArchiveEntry<ArchiveBase>] = []
         var wasAnyParsed = false
         for archive in archives {
             if let result = try await entriesFromArchive(
@@ -178,10 +193,10 @@ public final class FileFactory: @unchecked Sendable {
     public static func isExtensionArchive(_ filePath: String) -> Bool {
         let lower = filePath.lowercased()
         let allExtensions =
-            Zip.extensions + Tar.extensions + Rar.extensions + Gzip.extensions +
-            SevenZip.extensions + ZArchive.extensions + ZipSpanned.extensions + ZipX.extensions +
-            Cso.extensions + Dax.extensions + Zso.extensions +
-            Gcz.extensions + Rvz.extensions + Wia.extensions + Chd.extensions + NkitIso.extensions
+            Zip.getExtensions() + Tar.getExtensions() + Rar.getExtensions() + Gzip.getExtensions() +
+            SevenZip.getExtensions() + Z.getExtensions() + ZipSpanned.getExtensions() + ZipX.getExtensions() +
+            Cso.getExtensions() + Dax.getExtensions() + Zso.getExtensions() +
+            Gcz.getExtensions() + Rvz.getExtensions() + Wia.getExtensions() + Chd.getExtensions() + NkitIso.getExtensions()
         return allExtensions.contains { lower.hasSuffix($0) }
     }
 

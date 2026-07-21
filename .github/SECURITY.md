@@ -38,10 +38,4 @@ Any found security issues should be reported as a [new security advisory on GitH
 
   All releases on GitHub have been [immutable](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) since [v4.3.2](https://github.com/emmercm/igir/releases/tag/v4.3.2) (February 2026). That means that the published binaries cannot be modified or removed (even if they are found to be broken), and the release's Git tag cannot be moved to a different commit hash.
 
-- **npm package provenance.**
 
-  All releases on npm have been published with a [provenance statement](https://docs.npmjs.com/generating-provenance-statements) since [v1.9.3](https://www.npmjs.com/package/igir/v/1.9.3#provenance) (August 2023). This provides cryptographic evidence that the package was published by a GitHub Actions workflow.
-
-- **npm publishing with OIDC.**
-
-  All releases on npm require [publishing via OpenID Connect (OIDC)](https://docs.npmjs.com/trusted-publishers), which is only granted to the GitHub repository. This protects against humans (including the project owner) bypassing GitHub to publish new versions to npm.

@@ -67,7 +67,7 @@ public final class CandidateWriter: Module {
         let candidateProtocols: [any WriteCandidateProtocol] = writableCandidates
         try await candidateSemaphore.map(candidates: candidateProtocols) { (candidate: any WriteCandidateProtocol) -> Void in
             guard let writeCandidate = candidate as? WriteCandidate else { return }
-            progressBar.incrementInProgress()
+            progressBar.incrementInProgress(1)
             prefixedLogger.trace(
                 "\(dat.getName()): \(writeCandidate.getName()): \(self.options.shouldWrite() ? "writing" : "testing") candidate"
             )
@@ -82,7 +82,7 @@ public final class CandidateWriter: Module {
             prefixedLogger.trace(
                 "\(dat.getName()): \(writeCandidate.getName()): done \(self.options.shouldWrite() ? "writing" : "testing") candidate"
             )
-            progressBar.incrementCompleted()
+            progressBar.incrementCompleted(1)
         }
 
         prefixedLogger.trace(

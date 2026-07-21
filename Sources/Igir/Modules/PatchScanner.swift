@@ -19,19 +19,19 @@ public class PatchScanner: Scanner {
 
     public func scan() async throws -> [Patch] {
         prefixedLogger.trace("scanning patch files")
-        await progressBar.setSymbol(ProgressBarSymbol.fileScanning)
-        await progressBar.resetProgress(0)
+        progressBar.setSymbol(ProgressBarSymbol.fileScanning)
+        progressBar.resetProgress(0)
 
         let patchFilePaths = try await options.scanPatchFilesWithoutExclusions { increment in
-            await progressBar.incrementTotal(increment)
+            self.progressBar.incrementTotal(increment)
         }
         prefixedLogger.trace(
             "found \(IntlUtil.toLocaleString(patchFilePaths.count)) patch file\(patchFilePaths.count == 1 ? "" : "s")"
         )
-        await progressBar.resetProgress(patchFilePaths.count)
+        progressBar.resetProgress(patchFilePaths.count)
 
         let patchFiles = try await getUniqueFilesFromPaths(patchFilePaths, checksumBitmask: .crc32)
-        await progressBar.resetProgress(patchFiles.count)
+        progressBar.resetProgress(patchFiles.count)
 
         let patches = try await parsePatchFiles(patchFiles)
         for patch in patches where patch.getCrcBefore() == "00000000" {
@@ -48,26 +48,26 @@ public class PatchScanner: Scanner {
         )
         guard !patchFiles.isEmpty else { return [] }
 
-        await progressBar.setName("Parsing patches")
-        await progressBar.setSymbol(ProgressBarSymbol.patchParsing)
+        progressBar.setName("Parsing patches")
+        progressBar.setSymbol(ProgressBarSymbol.patchParsing)
 
         var patches: [Patch] = []
         for patchFile in patchFiles {
-            await progressBar.incrementInProgress()
-            let childBar = await progressBar.addChildBar(
-                name: patchFile.description,
+            progressBar.incrementInProgress(1)
+            let childBar = progressBar.addChildBar(options: SingleBarOptions(
+                name: patchFile.toString(),
                 total: patchFile.getSize(),
-                progressFormatter: FsUtil.sizeReadable
-            )
+                progressFormatter: { FsUtil.sizeReadable(Int64($0)) }
+            ))
             do {
                 if let patch = try await patchFromFile(patchFile) {
                     patches.append(patch)
                 }
             } catch {
-                prefixedLogger.warn("\(patchFile): failed to parse patch: \(error)")
+                prefixedLogger.warn("\(patchFile.toString()): failed to parse patch: \(error)")
             }
-            await childBar.delete()
-            await progressBar.incrementCompleted()
+            childBar.delete()
+            progressBar.incrementCompleted(1)
         }
         return patches
     }
@@ -81,7 +81,7 @@ public class PatchScanner: Scanner {
             prefixedLogger.trace("\(patch): found \(type(of: patch)) from patch file contents")
             return patch
         }
-        prefixedLogger.trace("\(file): is not a known patch file")
+        prefixedLogger.trace("\(file.toString()): is not a known patch file")
         return nil
     }
 }

@@ -113,6 +113,8 @@ public struct OptionsProps: Codable, Sendable {
     public var debugLog: String?
     public var help: Bool?
 
+    public init() {}
+
     enum CodingKeys: String, CodingKey {
         case commands = "_"
         case input, inputExclude, inputChecksumQuick, inputChecksumMin, inputChecksumMax
@@ -261,7 +263,7 @@ public final class Options: Codable, @unchecked Sendable {
         inputChecksumMin = options.inputChecksumMin
         inputChecksumMax = options.inputChecksumMax
         inputChecksumArchives = options.inputChecksumArchives
-        dat = (options.dat ?? []).map { URLUtil.canParse($0) ? $0 : normPath($0) }
+        dat = (options.dat ?? []).map { UrlUtil.canParse($0) ? $0 : normPath($0) }
         datExclude = (options.datExclude ?? []).map(normPath)
         datNameRegex = options.datNameRegex
         datNameRegexExclude = options.datNameRegexExclude
@@ -680,7 +682,7 @@ public final class Options: Codable, @unchecked Sendable {
             let token = String(result[r])
             guard seen.insert(token).inserted else { continue }
             let fmt = token.replacingOccurrences(of: "^%", with: "", options: .regularExpression)
-            result = result.replacingOccurrences(of: token, with: DateUtil.format(fmt, now))
+            result = result.replacingOccurrences(of: token, with: DateUtil.format(fmt, date: now))
         }
         return result
     }

@@ -9,6 +9,26 @@ public struct HeaderProps: Sendable {
     public var url: String?
     public var comment: String?
     public var clrMamePro: ClrMamePro?
+
+    public init(
+        name: String? = nil,
+        description: String? = nil,
+        version: String? = nil,
+        date: String? = nil,
+        author: String? = nil,
+        url: String? = nil,
+        comment: String? = nil,
+        clrMamePro: ClrMamePro? = nil
+    ) {
+        self.name = name
+        self.description = description
+        self.version = version
+        self.date = date
+        self.author = author
+        self.url = url
+        self.comment = comment
+        self.clrMamePro = clrMamePro
+    }
 }
 
 /// DAT metadata header.

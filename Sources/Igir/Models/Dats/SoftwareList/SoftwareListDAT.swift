@@ -5,6 +5,18 @@ public struct SoftwareListDATProps: Sendable {
     public var name: String?
     public var description: String?
     public var software: [Software]?
+
+    public init(
+        filePath: String? = nil,
+        name: String? = nil,
+        description: String? = nil,
+        software: [Software]? = nil
+    ) {
+        self.filePath = filePath
+        self.name = name
+        self.description = description
+        self.software = software
+    }
 }
 
 public final class SoftwareListDAT: DATBase, @unchecked Sendable {

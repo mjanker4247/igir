@@ -28,7 +28,7 @@ private func ordinal(_ value: Int) -> String {
     return "\(value)\(suffix)"
 }
 
-/// Format a date using the common subset of Moment.js display tokens in the local time zone.
+/// Format a date using a small set of display tokens in the local time zone.
 public enum DateUtil {
     private static let tokenHandlers: [(String, (Date) -> String)] = [
         ("YYYY", { pad(Calendar.current.component(.year, from: $0), length: 4) }),

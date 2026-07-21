@@ -9,12 +9,12 @@ public final class FixdatCreator: Module {
         super.init(progressBar: progressBar, loggerPrefix: String(describing: FixdatCreator.self))
     }
 
-    public func create(originalDat: DAT, candidates: [WriteCandidate]) async throws -> String? {
+    public func create(originalDat: any DAT, candidates: [WriteCandidate]) async throws -> String? {
         guard options.shouldFixdat() else { return nil }
 
         prefixedLogger.trace("\(originalDat.getName()): generating a fixdat")
-        await progressBar.setSymbol(.writing)
-        await progressBar.resetProgress(1)
+        progressBar.setSymbol(ProgressBarSymbol.writing)
+        progressBar.resetProgress(1)
 
         let writtenRomHashCodes = Set(
             candidates
@@ -36,12 +36,12 @@ public final class FixdatCreator: Module {
             try await FsUtil.mkdir(fixdatDir, recursive: true)
         }
 
-        let header = IgirHeader(type: "fixdat", dat: originalDat, options: options)
-        let fixdat = LogiqxDAT(header: header, games: gamesWithMissingRoms)
+        let header = IgirHeader(datType: "fixdat", originalDat: originalDat, options: options)
+        let fixdat = LogiqxDAT(LogiqxDATProps(header: header, games: gamesWithMissingRoms))
         let fixdatContents = fixdat.toXmlDat()
         let fixdatPath = (fixdatDir as NSString).appendingPathComponent(fixdat.getFilename())
         prefixedLogger.info("\(originalDat.getName()): writing fixdat to '\(fixdatPath)'")
-        try await FsUtil.writeFile(fixdatPath, contents: fixdatContents)
+        try FsUtil.writeFile(fixdatPath, data: fixdatContents)
         prefixedLogger.trace("\(originalDat.getName()): done generating a fixdat")
         return fixdatPath
     }

@@ -1,7 +1,7 @@
 import Foundation
 import Rainbow
 
-/// Terminal styling backed by Rainbow (replaces chalk).
+/// Terminal styling backed by Rainbow.
 public enum AnsiColor {
     public static let reset = ""
     public static let bold = "bold"

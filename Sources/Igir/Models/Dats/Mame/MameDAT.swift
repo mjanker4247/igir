@@ -5,6 +5,18 @@ public struct MameDATProps: Sendable {
     public var build: String?
     public var machine: [Game]?
     public var game: [Game]?
+
+    public init(
+        filePath: String? = nil,
+        build: String? = nil,
+        machine: [Game]? = nil,
+        game: [Game]? = nil
+    ) {
+        self.filePath = filePath
+        self.build = build
+        self.machine = machine
+        self.game = game
+    }
 }
 
 public final class MameDAT: DATBase, @unchecked Sendable {

@@ -70,7 +70,7 @@ for INPUT in "$@"; do
 done
 
 # Cartridge-based consoles, 1st-5th generations
-npx --yes igir@latest move zip test clean report \
+igir move zip test clean report \
   --dat "./No-Intro*.zip" \
   --dat-name-regex-exclude "/encrypted|source code/i" \
   --input "./No-Intro" \
@@ -86,7 +86,7 @@ npx --yes igir@latest move zip test clean report \
   -v
 
 # Disc-based consoles, 4th+ generations
-npx --yes igir@latest move test clean report \
+igir move test clean report \
   --dat "./Redump*.zip" \
   --dat-name-regex-exclude "/Dreamcast/i" \
   --input "./Redump" \
@@ -106,7 +106,7 @@ npx --yes igir@latest move test clean report \
   -v
 
 # Dreamcast (because TOSEC catalogs GDEMU-compatible .gdi/.bin/.raw files and Redump catalogs .bin/.cue)
-npx --yes igir@latest move test clean report \
+igir move test clean report \
   --dat "./TOSEC*.zip" \
   --dat-name-regex "/Dreamcast/i" \
   --dat-combine \
@@ -124,7 +124,7 @@ npx --yes igir@latest move test clean report \
   --reader-threads 3 \
   -v
 
-npx --yes igir@latest move zip test clean \
+igir move zip test clean \
   `# Official MAME XML extracted from the progetto-SNAPS archive` \
   --dat "./mame*.xml" \
   `# Rollback DAT downloaded from Pleasuredome` \
@@ -166,7 +166,7 @@ I have this script `igir_pocket_sync.sh` at the root of my Analogue Pocket's SD 
 
     SOURCE=/Volumes/WDPassport4
 
-    npx igir@latest copy extract test clean \
+    igir copy extract test clean \
       --dat "${SOURCE}/No-Intro*.zip" \
       --dat-name-regex-exclude "/encrypted|source code|headerless|OSTs/i" \
       --input "${SOURCE}/No-Intro" \
@@ -219,7 +219,7 @@ I have this script `igir_summercart64_sync.sh` at the root of my [SummerCart64](
 
     SOURCE=/Volumes/WDPassport4
 
-    npx --yes igir@latest copy extract test clean \
+    igir copy extract test clean \
       --dat "${SOURCE}/No-Intro*.zip" \
       --dat-name-regex "/Nintendo 64/i" \
       --input "${SOURCE}/No-Intro/Nintendo - Nintendo 64 (BigEndian)*/**" \
@@ -263,7 +263,7 @@ I use [NDSTokyoTrim](https://gbatemp.net/threads/ndstokyotrim-batch-trimmer-with
 
     SOURCE=/Volumes/WDPassport4
 
-    npx --yes igir@latest move test clean \
+    igir move test clean \
       --dat "${SOURCE}/No-Intro*.zip" \
       --dat-name-regex "/Nintendo DS/i" \
       --dat-name-regex-exclude "/encrypted|Nintendo DSi/i" \
@@ -305,7 +305,7 @@ cd "$(dirname "$0")"
 
 SOURCE=/Volumes/WDPassport4
 
-npx --yes igir@latest copy test clean report \
+igir copy test clean report \
   --dat "${SOURCE}/Redump*.zip" \
   --dat-name-regex "/GameCube/i" \
   --input "${SOURCE}/Redump/Nintendo - GameCube" \

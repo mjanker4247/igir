@@ -1,6 +1,6 @@
 import Foundation
 
-/// Drops the first `count` bytes of its input, mirroring the Node transform stream.
+/// Drops the first `count` bytes of its input.
 public struct SkipBytesTransform: Sendable {
     private var remaining: Int
 

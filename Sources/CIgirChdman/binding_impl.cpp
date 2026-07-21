@@ -1,5 +1,5 @@
 // MAME-backed CHDman implementation. Compiled when packages/chdman/deps/mame is populated.
-// Ported from packages/chdman/binding.cpp (NAPI layer removed).
+// C API binding for MAME chdman.
 
 #if IGIR_HAS_MAME_CHDMAN
 
@@ -48,9 +48,8 @@ static std::string CompressionString(chd_codec_type codec) {
     }
 }
 
-// Include remaining ported helpers from binding.cpp via symlink-style reference:
-// For a complete build, copy the port_* functions and reader classes from
-// packages/chdman/binding.cpp lines 34-842, replacing Napi::* with C structs.
+// Remaining helpers live in packages/chdman/binding.cpp and still need a full C++ port
+// (info/create/extract/verify + track/raw readers) before IGIR_HAS_MAME_CHDMAN builds work.
 
 igir_chd_info* igir_chdman_info_impl(const char* input_filename, char** error_out) {
     chd_file chd;

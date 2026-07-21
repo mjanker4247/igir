@@ -136,7 +136,7 @@ public final class CandidateExtensionCorrector: Module {
         guard romNeedsCorrecting(romWithFiles) else { return correctedRom }
 
         try await readerSemaphore.runExclusive {
-            progressBar.incrementInProgress()
+            progressBar.incrementInProgress(1)
             prefixedLogger.trace(
                 "\(dat.getName()): \(candidate.getName()): determining correct ROM extension for: \(romWithFiles.getInputFile())"
             )
@@ -158,7 +158,7 @@ public final class CandidateExtensionCorrector: Module {
                 prefixedLogger.trace("\(dat.getName()): \(candidate.getName()): didn't find correct ROM extension")
             }
 
-            progressBar.incrementCompleted()
+            progressBar.incrementCompleted(1)
         }
 
         return correctedRom

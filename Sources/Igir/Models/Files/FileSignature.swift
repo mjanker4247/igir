@@ -20,6 +20,10 @@ public struct FileSignature: Sendable {
     public func getExtension() -> String { extension_ }
     public func getCanBeTrimmed() -> Bool { canBeTrimmed }
 
+    public func getName() -> String {
+        Self.registry.first { $0.value.extension_ == extension_ }?.key ?? extension_
+    }
+
     private static var registry: [String: FileSignature] = {
         var map: [String: FileSignature] = [:]
         map["elf"] = FileSignature(extension: ".elf", pieces: [.staticValue(Data([0x7F]) + Data("ELF".utf8))])
@@ -45,7 +49,19 @@ public struct FileSignature: Sendable {
         return nil
     }
 
-    public static func getAllSignatures() -> [FileSignature] { Array(registry.values) }
+    public static let signatures: [FileSignature] = Array(registry.values)
+
+    public static func getAllSignatures() -> [FileSignature] { signatures }
+
+    public static func signatureFromName(_ name: String) -> FileSignature? { registry[name] }
+
+    public static func signatureFromFileStream(
+        _ handle: FileHandle,
+        callback: FileChecksums.ReadCallback? = nil
+    ) async throws -> FileSignature? {
+        callback?(0, nil)
+        return signatureFromFileData(try handle.readToEnd() ?? Data())
+    }
 
     public func matches(_ data: Data) -> Bool {
         pieces.allSatisfy { piece in

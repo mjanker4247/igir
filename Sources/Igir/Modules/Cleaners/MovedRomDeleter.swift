@@ -31,7 +31,7 @@ public final class MovedROMDeleter: Module {
             "considering \(IntlUtil.toLocaleString(inputFiles.count)) unique input paths for deletion"
         )
 
-        var movedRoms = Set<File>()
+        var movedRomsByKey: [String: File] = [:]
         for writeCandidate in movedWriteCandidates {
             for romsWithFiles in writeCandidate.getRomsWithFiles() {
                 let inputFile = romsWithFiles.getInputFile()
@@ -47,23 +47,29 @@ public final class MovedROMDeleter: Module {
                 } else if let archiveFile = inputFile as? ArchiveFile {
                     let archiveTypeName = String(describing: type(of: archiveFile.getArchive()))
                     possibleDuplicates = possibleDuplicates.filter { matchedFile in
-                        (matchedFile is ArchiveEntry || matchedFile is ArchiveFile)
-                            && String(describing: type(of: matchedFile.getArchive())) == archiveTypeName
+                        if let entry = matchedFile as? any ArchiveEntryProtocol {
+                            return String(describing: type(of: entry.getArchive())) == archiveTypeName
+                        }
+                        if let matchedArchiveFile = matchedFile as? ArchiveFile {
+                            return String(describing: type(of: matchedArchiveFile.getArchive())) == archiveTypeName
+                        }
+                        return false
                     }
                 } else {
                     possibleDuplicates = possibleDuplicates.filter { matchedFile in
-                        !(matchedFile is ArchiveEntry || matchedFile is ArchiveFile)
+                        !(matchedFile is any ArchiveEntryProtocol || matchedFile is ArchiveFile)
                     }
                 }
 
                 for duplicate in possibleDuplicates {
-                    movedRoms.insert(duplicate)
+                    movedRomsByKey[duplicate.toString()] = duplicate
                 }
             }
         }
+        let movedRoms = Array(movedRomsByKey.values)
         prefixedLogger.trace("expanded to \(IntlUtil.toLocaleString(movedRoms.count)) possible input files")
 
-        let fullyConsumedFiles = filterOutPartiallyConsumedArchives(Array(movedRoms), indexedRoms: indexedRoms)
+        let fullyConsumedFiles = filterOutPartiallyConsumedArchives(movedRoms, indexedRoms: indexedRoms)
         prefixedLogger.trace(
             "filtered to \(IntlUtil.toLocaleString(fullyConsumedFiles.count)) fully used input files"
         )
@@ -117,18 +123,18 @@ public final class MovedROMDeleter: Module {
         let groupedMovedRoms = Self.groupFilesByFilePath(movedRoms)
 
         return groupedMovedRoms.compactMap { filePath, movedEntries in
-            if movedEntries.count == 1 && !(movedEntries[0] is ArchiveEntry) {
+            if movedEntries.count == 1 && !(movedEntries[0] is any ArchiveEntryProtocol) {
                 return filePath
             }
 
             let movedEntryHashCodes = Set(movedEntries.map { $0.toString() })
             let inputFilesForPath = groupedInputRoms[filePath] ?? []
 
-            let unmovedArchiveEntries = inputFilesForPath.compactMap { inputFile -> ArchiveEntry<Archive>? in
-                guard let entry = inputFile as? ArchiveEntry<Archive> else { return nil }
-                if movedEntryHashCodes.contains(entry.toString()) { return nil }
+            let unmovedArchiveEntries = inputFilesForPath.compactMap { inputFile -> (any ArchiveEntryProtocol)? in
+                guard let entry = inputFile as? any ArchiveEntryProtocol else { return nil }
+                if movedEntryHashCodes.contains(inputFile.toString()) { return nil }
                 if entry.getArchive() is ChdBinCue,
-                   entry.getExtractedFilePath().lowercased().hasSuffix(".cue") {
+                   inputFile.getExtractedFilePath().lowercased().hasSuffix(".cue") {
                     return nil
                 }
                 return entry
@@ -142,7 +148,7 @@ public final class MovedROMDeleter: Module {
                 $0.getEntryPath().localizedCompare($1.getEntryPath()) == .orderedAscending
             }
             prefixedLogger.warn(
-                "\(filePath): not deleting moved file, \(IntlUtil.toLocaleString(unmovedArchiveEntries.count)) archive entr\(unmovedArchiveEntries.count == 1 ? "y was" : "ies were") unmatched:\n\(sortedEntries.map { "  \($0)" }.joined(separator: "\n"))"
+                "\(filePath): not deleting moved file, \(IntlUtil.toLocaleString(unmovedArchiveEntries.count)) archive entr\(unmovedArchiveEntries.count == 1 ? "y was" : "ies were") unmatched:\n\(sortedEntries.map { "  \($0.getEntryPath())" }.joined(separator: "\n"))"
             )
             return nil
         }
@@ -153,7 +159,7 @@ public final class MovedROMDeleter: Module {
             let key = file.getFilePath()
             var filesForKey = map[key] ?? []
             filesForKey.append(file)
-            map[key] = filesForKey.uniqued(by: \.toString)
+            map[key] = filesForKey.uniqued(by: { $0.toString() })
         }
     }
 
@@ -164,9 +170,9 @@ public final class MovedROMDeleter: Module {
 }
 
 private extension Array {
-    func uniqued<T: Hashable>(by keyPath: KeyPath<Element, T>) -> [Element] {
-        var seen = Set<T>()
-        return filter { seen.insert($0[keyPath: keyPath]).inserted }
+    func uniqued(by key: (Element) -> String) -> [Element] {
+        var seen = Set<String>()
+        return filter { seen.insert(key($0)).inserted }
     }
 
     func chunked(into size: Int) -> [[Element]] {
@@ -174,7 +180,7 @@ private extension Array {
         var chunks: [[Element]] = []
         var index = 0
         while index < count {
-            chunks.append(Array(self[index..<min(index + size, count)]))
+            chunks.append(Array(self[index..<Swift.min(index + size, count)]))
             index += size
         }
         return chunks

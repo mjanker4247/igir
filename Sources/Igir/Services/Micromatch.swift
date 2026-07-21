@@ -1,7 +1,7 @@
 import Foundation
 import Glob
 
-/// Glob-style path matching backed by swift-glob (replaces micromatch).
+/// Glob-style path matching backed by swift-glob.
 public enum Micromatch {
     public static func isMatch(_ path: String, _ patterns: String) -> Bool {
         isMatch(path, [patterns])

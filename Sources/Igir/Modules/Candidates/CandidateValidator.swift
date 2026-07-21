@@ -9,7 +9,7 @@ public final class CandidateValidator: Module {
         super.init(progressBar: progressBar, loggerPrefix: String(describing: CandidateValidator.self))
     }
 
-    public func validate(dat: DAT, candidates: [WriteCandidate]) async -> [WriteCandidate] {
+    public func validate(dat: any DAT, candidates: [WriteCandidate]) async -> [WriteCandidate] {
         guard options.shouldWrite() else { return [] }
         guard !candidates.isEmpty else {
             prefixedLogger.trace("\(dat.getName()): no candidates to validate")

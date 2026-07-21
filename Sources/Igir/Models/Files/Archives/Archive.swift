@@ -30,7 +30,7 @@ extension Archive {
         if !(await FsUtil.exists(tempDir)) {
             try await FsUtil.mkdir(tempDir, recursive: true)
         }
-        try await extractEntryToFile(entryPath: entryPath, extractedFilePath: tempFile)
+        try await extractEntryToFile(entryPath: entryPath, extractedFilePath: tempFile, callback: nil)
         defer { Task { try? await FsUtil.rm(tempFile, force: true) } }
         return try await callback(tempFile)
     }
@@ -59,11 +59,12 @@ public protocol ArchiveEntryProtocol: AnyObject {
 open class ArchiveBase: Archive, @unchecked Sendable {
     public let filePath: String
 
-    public init(_ filePath: String) {
+    public required init(_ filePath: String) {
         self.filePath = (filePath as NSString).standardizingPath
     }
 
     open func getFilePath() -> String { filePath }
+    open func getExtension() -> String { "" }
     open func canExtract(_ archiveEntry: any ArchiveEntryProtocol) -> Bool { false }
     open func hasMeaningfulEntryPaths() -> Bool { false }
 
@@ -85,7 +86,6 @@ open class ArchiveBase: Archive, @unchecked Sendable {
 
     open func withFilePath(_ filePath: String) -> Self {
         if filePath == self.filePath { return self }
-        return type(of: self).init(filePath) as! Self
+        return type(of: self).init(filePath)
     }
 }
-

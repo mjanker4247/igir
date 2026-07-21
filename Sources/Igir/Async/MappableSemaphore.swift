@@ -4,7 +4,7 @@ private final class ErrorBox: @unchecked Sendable {
     var value: Error?
 }
 
-/// Actor-backed counting semaphore matching async-mutex Semaphore behavior.
+/// Actor-backed counting semaphore for limiting concurrent async work.
 public actor MappableSemaphore {
     private let threads: Int
     private var value: Int

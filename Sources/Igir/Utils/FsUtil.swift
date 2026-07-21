@@ -26,7 +26,7 @@ public struct IgirFileStat: Sendable {
     public let birthtimeS: Int
 }
 
-/// Filesystem utility functions mirroring the TypeScript FsUtil class.
+/// Filesystem helpers built on FileManager and Foundation path APIs.
 public enum FsUtil {
     private static let sizeReadableSuffixes = ["", "K", "M", "G", "T", "P", "E", "Z", "Y"]
 
@@ -100,6 +100,9 @@ public enum FsUtil {
         }
 
         let didDestPreviouslyExist = await exists(dest)
+        if didDestPreviouslyExist {
+            try await rm(dest, force: true)
+        }
 
         if let callback {
             try await FsReadPipeline.copy(from: URL(fileURLWithPath: src), to: URL(fileURLWithPath: dest), callback: callback)
@@ -244,10 +247,20 @@ public enum FsUtil {
         var result = filePath
             .replacingOccurrences(of: ":", with: ";")
             .replacingOccurrences(of: #"[<>:"|?*]"#, with: "_", options: .regularExpression)
-            .replacingOccurrences(of: #"[\\/]"#, with: pathSep, options: .regularExpression)
-        if let range = result.range(of: #"^([a-z]);\\"# , options: .regularExpression) {
-            let drive = result[range].prefix(1)
-            result.replaceSubrange(range, with: "\(drive.uppercased()):\(pathSep)")
+            // Avoid regex replacement templates: a lone "\\" in `with:` is eaten by Foundation.
+            .replacingOccurrences(of: "/", with: pathSep)
+            .replacingOccurrences(of: "\\", with: pathSep)
+
+        // Restore Windows drive letter: "c;\" → "C:\"
+        if pathSep == "\\",
+           result.count >= 3,
+           result[result.startIndex].isLetter {
+            let second = result.index(after: result.startIndex)
+            let third = result.index(after: second)
+            if result[second] == ";", result[third] == "\\" {
+                let drive = result[result.startIndex].uppercased()
+                result.replaceSubrange(result.startIndex..<third, with: "\(drive):")
+            }
         }
         return result
     }

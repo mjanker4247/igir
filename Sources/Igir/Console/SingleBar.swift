@@ -40,9 +40,9 @@ public struct SingleBarOptions: Sendable {
     }
 }
 
-private let chalkProgressCompleteDefault: @Sendable (String) -> String = { AnsiColor.wrap(AnsiColor.reset, $0) }
-private let chalkProgressInProgress: @Sendable (String) -> String = { AnsiColor.wrap(AnsiColor.blackBright, $0) }
-private let chalkProgressIncomplete: @Sendable (String) -> String = { AnsiColor.wrap(AnsiColor.ansi256_240, $0) }
+private let progressCompleteDefault: @Sendable (String) -> String = { AnsiColor.wrap(AnsiColor.reset, $0) }
+private let progressInProgress: @Sendable (String) -> String = { AnsiColor.wrap(AnsiColor.blackBright, $0) }
+private let progressIncomplete: @Sendable (String) -> String = { AnsiColor.wrap(AnsiColor.ansi256_240, $0) }
 
 private let barCompleteChar = isUnicodeSupported() ? "■" : "▬"
 private let barInProgressChar = isUnicodeSupported() ? "■" : "▬"
@@ -183,7 +183,7 @@ public final class SingleBar: ProgressBar, @unchecked Sendable {
         }
 
         if let finishedMessage {
-            output += "\(name ?? "") \(chalkProgressInProgress("»")) \(finishedMessage)"
+            output += "\(name ?? "") \(progressInProgress("»")) \(finishedMessage)"
             lastOutput = output
             return output
         }
@@ -207,7 +207,7 @@ public final class SingleBar: ProgressBar, @unchecked Sendable {
 
     private func getBar() -> String {
         var bar = ""
-        let symbolColor = (indentSize == 0 ? symbol?.color : nil) ?? chalkProgressCompleteDefault
+        let symbolColor = (indentSize == 0 ? symbol?.color : nil) ?? progressCompleteDefault
         let barSize = Int(floor(Double(Self.barSize) * progressBarSizeMultiplier)) - indentSize - (symbol?.symbol.isEmpty == false ? 2 : 0)
 
         let actualCompleteSize = total > 0
@@ -216,10 +216,10 @@ public final class SingleBar: ProgressBar, @unchecked Sendable {
         bar += symbolColor(String(repeating: barCompleteChar, count: max(actualCompleteSize, 0)))
 
         let inProgressSize = total > 0 ? Int(ceil(Double(clamp(inProgress, min: 0, max: total)) / Double(total) * Double(barSize))) : 0
-        bar += chalkProgressInProgress(String(repeating: barInProgressChar, count: max(inProgressSize, 0)))
+        bar += progressInProgress(String(repeating: barInProgressChar, count: max(inProgressSize, 0)))
 
         let incompleteSize = barSize - inProgressSize - actualCompleteSize
-        bar += chalkProgressIncomplete(String(repeating: barIncompleteChar, count: max(incompleteSize, 0)))
+        bar += progressIncomplete(String(repeating: barIncompleteChar, count: max(incompleteSize, 0)))
         bar += " "
 
         if completed != lastFormattedCompletedValue {
@@ -237,10 +237,10 @@ public final class SingleBar: ProgressBar, @unchecked Sendable {
             startingAt: 0
         )
         let paddedTotal = lastFormattedTotal.padding(toLength: indentSize > 0 ? 7 : 0, withPad: " ", startingAt: 0)
-        bar += "\(symbolColor(paddedCompleted))/\(chalkProgressInProgress(paddedTotal)) "
+        bar += "\(symbolColor(paddedCompleted))/\(progressInProgress(paddedTotal)) "
 
         if completed > 0 || indentSize > 0 {
-            bar += chalkProgressIncomplete("[\(getEtaFormatted())]")
+            bar += progressIncomplete("[\(getEtaFormatted())]")
         }
 
         return bar.trimmingCharacters(in: .whitespaces)

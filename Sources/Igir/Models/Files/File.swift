@@ -56,7 +56,7 @@ public struct FileProps: Sendable {
 }
 
 /// A file on disk or at a URL with checksum and metadata.
-open class File: Codable, @unchecked Sendable {
+open class File: @unchecked Sendable {
     public let filePath: String
     public let size: Int
     public let checksumBitmask: ChecksumBitmask?
@@ -75,12 +75,8 @@ open class File: Codable, @unchecked Sendable {
     public let patch: Patch?
     public let canBeCandidateInput: Bool?
 
-    enum CodingKeys: String, CodingKey {
-        case size, crc32, md5, sha1, sha256
-    }
-
-    protected init(_ props: FileProps) {
-        let isUrl = URLUtil.canParse(props.filePath)
+    init(_ props: FileProps) {
+        let isUrl = UrlUtil.canParse(props.filePath)
         self.isUrl = isUrl
         self.filePath = isUrl ? props.filePath : (props.filePath as NSString).standardizingPath
         self.size = props.size ?? 0
@@ -224,7 +220,10 @@ open class File: Codable, @unchecked Sendable {
         _ callback: @escaping @Sendable (FileHandle) async throws -> T,
         start: Int = 0
     ) async throws -> T {
-        throw IgirException("not yet implemented")
+        let handle = try FileHandle(forReadingFrom: URL(fileURLWithPath: filePath))
+        defer { try? handle.close() }
+        if start > 0 { try handle.seek(toOffset: UInt64(start)) }
+        return try await callback(handle)
     }
 
     open func createTransformedReadStream<T>(
@@ -304,8 +303,32 @@ open class File: Codable, @unchecked Sendable {
         return "\(filePath)|\(getExtractedFilePath())"
     }
 
+    open func hashCode() -> String {
+        sha256 ?? sha1 ?? md5 ?? "\(crc32 ?? "")|\(size)"
+    }
+
     open func equals(_ other: File) -> Bool {
         filePath == other.filePath && size == other.size && crc32 == other.crc32
+    }
+
+    public func toFileProps() -> [String: String] {
+        var props: [String: String] = ["size": String(size)]
+        if let crc32 { props["crc32"] = crc32 }
+        if let md5 { props["md5"] = md5 }
+        if let sha1 { props["sha1"] = sha1 }
+        if let sha256 { props["sha256"] = sha256 }
+        return props
+    }
+
+    public static func fileOfObject(filePath: String, props: [String: String]) async throws -> File {
+        try await fileOf(FileProps(
+            filePath: filePath,
+            size: props["size"].flatMap(Int.init),
+            crc32: props["crc32"],
+            md5: props["md5"],
+            sha1: props["sha1"],
+            sha256: props["sha256"]
+        ))
     }
 }
 

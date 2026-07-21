@@ -15,6 +15,11 @@ public final class MergedDiscGame: Game, @unchecked Sendable {
         super.init(base)
     }
 
+    public required init(from decoder: Decoder) throws {
+        self.subGames = []
+        try super.init(from: decoder)
+    }
+
     public func getSubGames() -> [Game] { subGames }
 
     public override func withProps(_ props: GameProps) -> Game {

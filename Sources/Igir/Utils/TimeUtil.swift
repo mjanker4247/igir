@@ -9,7 +9,7 @@ import Glibc
 public enum TimeUtil {
     private static let processStartMillis: UInt64 = monotonicMillis()
 
-    /// Returns elapsed milliseconds since an optional anchor, matching Node's `process.hrtime`.
+    /// Returns elapsed milliseconds since an optional anchor (monotonic clock).
     public static func hrtimeMillis(_ anchorMs: UInt64? = nil) -> UInt64 {
         let current = monotonicMillis()
         if let anchorMs {

@@ -23,7 +23,7 @@ public enum Defaults {
     /// Max number of files to recycle/delete at once.
     public static let outputCleanerBatchSize = 100
 
-    /// Chunk size for reading and writing files (64 KiB, Node.js v22 default).
+    /// Chunk size for reading and writing files (64 KiB).
     public static let fileReadingChunkSize = 64 * 1024
 
     /// Max size of file contents to store in memory vs temp files (64 MiB).

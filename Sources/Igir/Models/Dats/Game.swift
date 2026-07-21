@@ -44,11 +44,13 @@ public struct GameProps: Sendable {
     public var dir2datSource: String?
     public var region: String?
     public var language: String?
+
+    public init() {}
 }
 
 /// A logical game containing ROMs and region releases.
 open class Game: Codable, @unchecked Sendable {
-    // MARK: - Regex constants (ported from TypeScript)
+    // MARK: - Regex constants
 
     public static let biosRegex = try! NSRegularExpression(pattern: #"\[BIOS\]"#, options: [.caseInsensitive])
     public static let revisionNumberRegex = try! NSRegularExpression(pattern: #"\((Rev|Version)\s*([0-9.]+)\)"#, options: [.caseInsensitive])

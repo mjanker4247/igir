@@ -9,7 +9,7 @@ public final class PlaylistCreator: Module {
         super.init(progressBar: progressBar, loggerPrefix: String(describing: PlaylistCreator.self))
     }
 
-    public func write(dat: DAT, candidates: [WriteCandidate]) async throws -> [String] {
+    public func write(dat: any DAT, candidates: [WriteCandidate]) async throws -> [String] {
         guard options.shouldPlaylist() else { return [] }
         guard !candidates.isEmpty else {
             prefixedLogger.trace("\(dat.getName()): no candidates to create playlists for")
@@ -17,55 +17,42 @@ public final class PlaylistCreator: Module {
         }
 
         prefixedLogger.trace("\(dat.getName()): writing playlists")
-        await progressBar.setSymbol(.writing)
-        await progressBar.resetProgress(candidates.count)
+        progressBar.setSymbol(ProgressBarSymbol.writing)
+        progressBar.resetProgress(candidates.count)
 
-        var writtenPlaylistPaths: [String] = []
-        var remainingCandidates = candidates
-
-        remainingCandidates = try await withLimitedConcurrency(
-            items: remainingCandidates,
+        let firstPass = try await withLimitedConcurrency(
+            items: candidates,
             limit: options.getWriterThreads()
-        ) { candidate in
-            if let writtenFile = try await self.maybeWritePlaylist(dat: dat, candidates: candidate, playlistBasename: candidate.getGame().getName()) {
-                writtenPlaylistPaths.append(writtenFile)
-                return nil
+        ) { candidate -> (WriteCandidate?, String?) in
+            if let writtenFile = try await self.maybeWritePlaylist(
+                dat: dat,
+                candidates: [candidate],
+                playlistBasename: candidate.getGame().getName()
+            ) {
+                return (nil, writtenFile)
             }
-            return candidate
-        }.compactMap { $0 }
+            return (candidate, nil)
+        }
+
+        var writtenPlaylistPaths = firstPass.compactMap(\.1)
+        let remainingCandidates = firstPass.compactMap(\.0)
 
         let gameNamesToCandidates = GameGrouper.groupMultiDiscGames(remainingCandidates) { $0.getGame().getName() }
-        try await withLimitedConcurrency(
+        let multiDiscPaths = try await withLimitedConcurrency(
             items: Array(gameNamesToCandidates),
             limit: options.getWriterThreads()
-        ) { gameName, gameCandidates in
-            if let writtenFile = try await self.maybeWritePlaylist(dat: dat, candidates: gameCandidates, playlistBasename: gameName) {
-                writtenPlaylistPaths.append(writtenFile)
-            }
+        ) { item -> String? in
+            let (gameName, gameCandidates) = item
+            return try await self.maybeWritePlaylist(dat: dat, candidates: gameCandidates, playlistBasename: gameName)
         }
+        writtenPlaylistPaths.append(contentsOf: multiDiscPaths.compactMap { $0 })
 
         prefixedLogger.trace("\(dat.getName()): done writing playlists")
         return writtenPlaylistPaths
     }
 
     private func maybeWritePlaylist(
-        dat: DAT,
-        candidates: [WriteCandidate],
-        playlistBasename: String
-    ) async throws -> String? {
-        return try await maybeWritePlaylist(dat: dat, candidates: candidates, playlistBasename: playlistBasename)
-    }
-
-    private func maybeWritePlaylist(
-        dat: DAT,
-        candidates: WriteCandidate,
-        playlistBasename: String
-    ) async throws -> String? {
-        return try await maybeWritePlaylist(dat: dat, candidates: [candidates], playlistBasename: playlistBasename)
-    }
-
-    private func maybeWritePlaylist(
-        dat: DAT,
+        dat: any DAT,
         candidates: [WriteCandidate],
         playlistBasename: String
     ) async throws -> String? {
@@ -77,18 +64,18 @@ public final class PlaylistCreator: Module {
                     file.getFilePath().lowercased().hasSuffix(ext.lowercased())
                 }
             }
-            .uniqued(by: \.getFilePath)
+            .uniqued(by: { $0.getFilePath() })
 
         guard !playlistFiles.isEmpty else { return nil }
         if options.getPlaylistMode() == .multiple, playlistFiles.count < 2 { return nil }
 
-        await progressBar.incrementInProgress()
+        progressBar.incrementInProgress(1)
 
         let commonDirectory = Self.getCommonDirectory(files: playlistFiles)
         let playlistLines = playlistFiles
             .map { file -> String in
-                file.getFilePath()
-                    .dropFirst(commonDirectory.count)
+                String(file.getFilePath()
+                    .dropFirst(commonDirectory.count))
                     .trimmingCharacters(in: CharacterSet(charactersIn: "/\\"))
                     .replacingOccurrences(of: "\\", with: "/")
             }
@@ -101,7 +88,7 @@ public final class PlaylistCreator: Module {
 
         let playlistLocation = (commonDirectory as NSString).appendingPathComponent("\(playlistBasename).m3u")
         prefixedLogger.info("\(dat.getName()): creating playlist '\(playlistLocation)'")
-        try await FsUtil.writeFile(playlistLocation, contents: playlistLines)
+        try FsUtil.writeFile(playlistLocation, data: playlistLines)
         return playlistLocation
     }
 
@@ -147,7 +134,7 @@ private func withLimitedConcurrency<T, R>(
             }
         }
 
-        for _ in 0..<min(limit, items.count) { addNext() }
+        for _ in 0..<Swift.min(limit, items.count) { addNext() }
 
         while let (index, value) = try await group.next() {
             results[index] = value
@@ -158,27 +145,9 @@ private func withLimitedConcurrency<T, R>(
     }
 }
 
-private func withLimitedConcurrency<T, R>(
-    items: [(String, [T])],
-    limit: Int,
-    _ body: @escaping (String, [T]) async throws -> R
-) async throws {
-    try await withThrowingTaskGroup(of: Void.self) { group in
-        var iterator = items.makeIterator()
-        for _ in 0..<min(limit, items.count) {
-            guard let item = iterator.next() else { break }
-            group.addTask { try await body(item.0, item.1) }
-        }
-        while try await group.next() != nil {
-            guard let item = iterator.next() else { continue }
-            group.addTask { try await body(item.0, item.1) }
-        }
-    }
-}
-
 private extension Array {
-    func uniqued<T: Hashable>(by keyPath: KeyPath<Element, T>) -> [Element] {
-        var seen = Set<T>()
-        return filter { seen.insert($0[keyPath: keyPath]).inserted }
+    func uniqued(by key: (Element) -> String) -> [Element] {
+        var seen = Set<String>()
+        return filter { seen.insert(key($0)).inserted }
     }
 }

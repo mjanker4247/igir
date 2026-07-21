@@ -5,6 +5,18 @@ public struct LogiqxDATProps: Sendable {
     public var header: Header?
     public var games: [Game]?
     public var machine: [Game]?
+
+    public init(
+        filePath: String? = nil,
+        header: Header? = nil,
+        games: [Game]? = nil,
+        machine: [Game]? = nil
+    ) {
+        self.filePath = filePath
+        self.header = header
+        self.games = games
+        self.machine = machine
+    }
 }
 
 public final class LogiqxDAT: DATBase, @unchecked Sendable {

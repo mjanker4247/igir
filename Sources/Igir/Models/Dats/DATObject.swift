@@ -19,7 +19,7 @@ public struct SoftwareListsWrapper: Codable, Sendable {
 public enum DATObject {
     public static func fromXmlString(_ xmlContents: String) throws -> DATObjectProps {
         let parsed = try XMLParserService.parse(xmlContents)
-        // Stub: return empty props until XML parser is migrated
+        // Stub: XML → DATObject decoding is not implemented yet.
         return DATObjectProps()
     }
 }

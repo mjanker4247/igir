@@ -1,210 +1,296 @@
 import Foundation
 
-// Converted from src/modules/cleaners/directoryCleaner.ts
+/// Recycle any unknown files in the output directory, if applicable.
+public final class DirectoryCleaner: Module {
+    private let options: Options
 
-
-
-
-    /// * Recycle any unknown files in the {@link OptionsProps.output} directory, if applicable.
-public class DirectoryCleaner extends Module {
-  private let options: Options
-  init(options: Options, progressBar: ProgressBar) {
-    super.init(progressBar: progressBar, loggerPrefix: DirectoryCleaner.name)
-    self.options = options
-  }
-
-      /// * Clean some directories, excluding some files.
-  func clean(dirsToClean: String[], filesToExclude: File[]) async throws -> string[] {
-    if (!self.options.shouldWrite()) {
-      // We shouldn't cause any change to the output directory
-      return []
+    public init(options: Options, progressBar: ProgressBar) {
+        self.options = options
+        super.init(progressBar: progressBar, loggerPrefix: String(describing: DirectoryCleaner.self))
     }
 
-    // If nothing was written, then don't clean anything
-    if (filesToExclude.count == 0) {
-      self.prefixedLogger.trace('no files were written, not cleaning output')
-      return []
-    }
-
-    self.prefixedLogger.trace('cleaning files in output')
-    self.progressBar.setSymbol(ProgressBarSymbol.FILE_SCANNING)
-    self.progressBar.resetProgress(0)
-    // If there is nothing to clean, then don't do anything
-    let filesToClean = await self.options.scanOutputFilesWithoutCleanExclusions{ 
-      dirsToClean,
-      filesToExclude,
-      (increment in
-        self.progressBar.incrementTotal(increment)
-      },
-    )
-    if (filesToClean.count == 0) {
-      self.prefixedLogger.debug('no files to clean')
-      return []
-    }
-
-    self.progressBar.setSymbol(ProgressBarSymbol.RECYCLING)
-    try {
-      self.prefixedLogger.trace(
-        "cleaning \(IntlUtil.toLocaleString(filesToClean.count)) file\(filesToClean.count == 1 ? '' : 's')",
-      )
-      self.progressBar.resetProgress(filesToClean.count)
-      if (self.options.getCleanDryRun()) {
-        self.prefixedLogger.info(
-          "paths skipped from cleaning (dry run):\n${filesToClean.map((filePath) => "  ${filePath}").join('\n')}",
-        )
-      } else {
-        let cleanBackupDir = self.options.getCleanBackup()
-        if (cleanBackupDir == nil) {
-          await self.trashOrDelete(filesToClean)
-        } else {
-          await self.backupFiles(cleanBackupDir, filesToClean)
+    /// Clean some directories, excluding some files.
+    public func clean(dirsToClean: [String], filesToExclude: [File]) async throws -> [String] {
+        guard options.shouldWrite() else {
+            // We shouldn't cause any change to the output directory
+            return []
         }
-      }
-    } catch (error) {
-      self.prefixedLogger.error("failed to clean unmatched files: \(error)")
-      return []
-    }
 
-    try {
-      let emptyDirs = await DirectoryCleaner.getEmptyDirs(dirsToClean)
-      while (emptyDirs.count > 0) {
-        self.progressBar.resetProgress(emptyDirs.count)
-        self.prefixedLogger.trace(
-          "cleaning \(IntlUtil.toLocaleString(emptyDirs.count)) empty director\(emptyDirs.count == 1 ? 'y' : 'ies')",
-        )
-        if (self.options.getCleanDryRun()) {
-          self.prefixedLogger.info(
-            "paths skipped from cleaning (dry run):\n${emptyDirs.map((filePath) => "  ${filePath}").join('\n')}",
-          )
-        } else {
-          await self.trashOrDelete(emptyDirs)
+        // If nothing was written, then don't clean anything
+        guard !filesToExclude.isEmpty else {
+            prefixedLogger.trace("no files were written, not cleaning output")
+            return []
         }
-        // Deleting some empty directories could leave others newly empty
-        emptyDirs = await DirectoryCleaner.getEmptyDirs(dirsToClean)
-      }
-    } catch (error) {
-      self.prefixedLogger.error("failed to clean empty directories: \(error)")
-    }
 
-    self.prefixedLogger.trace('done cleaning files in output')
-    return filesToClean.sorted(by: (a, b) => a.localeCompare(b))
-  }
+        prefixedLogger.trace("cleaning files in output")
+        progressBar.setSymbol(ProgressBarSymbol.fileScanning)
+        progressBar.resetProgress(0)
 
-  private async trashOrDelete(filePaths: String[]) async throws -> void {
-    // Prefer recycling...
-    for (let i = 0; i < filePaths.count; i += Defaults.OUTPUT_CLEANER_BATCH_SIZE) {
-      let filePathsChunk = filePaths.slice(i, i + Defaults.OUTPUT_CLEANER_BATCH_SIZE)
-      self.progressBar.setInProgress(filePathsChunk.count)
-      self.prefixedLogger.info(
-        "recycling cleaned path\(filePathsChunk.count == 1 ? '' : 's'):\n${filePathsChunk.map((filePath) => "  ${filePath}").join('\n')}",
-      )
-      try {
-        await trash(filePathsChunk)
-      } catch (error) {
-        self.prefixedLogger.warn(
-          "failed to recycle \(filePathsChunk.count) path\(filePathsChunk.count == 1 ? '' : 's'): \(error)",
+        // If there is nothing to clean, then don't do anything
+        let filesToClean = try await options.scanOutputFilesWithoutCleanExclusions(
+            outputDirs: dirsToClean,
+            writtenFiles: filesToExclude
+        ) { increment in
+            self.progressBar.incrementTotal(increment)
+        }
+        guard !filesToClean.isEmpty else {
+            prefixedLogger.debug("no files to clean")
+            return []
+        }
+
+        progressBar.setSymbol(ProgressBarSymbol.recycling)
+
+        prefixedLogger.trace(
+            "cleaning \(IntlUtil.toLocaleString(filesToClean.count)) file\(filesToClean.count == 1 ? "" : "s")"
         )
-      }
-      self.progressBar.incrementCompleted(filePathsChunk.count)
+        progressBar.resetProgress(filesToClean.count)
+        if options.getCleanDryRun() {
+            prefixedLogger.info(
+                "paths skipped from cleaning (dry run):\n\(filesToClean.map { "  \($0)" }.joined(separator: "\n"))"
+            )
+        } else if let cleanBackupDir = options.getCleanBackup() {
+            await backupFiles(backupDir: cleanBackupDir, filePaths: filesToClean)
+        } else {
+            await trashOrDelete(filesToClean)
+        }
+
+        var emptyDirs = await Self.getEmptyDirs(dirsToClean)
+        while !emptyDirs.isEmpty {
+            progressBar.resetProgress(emptyDirs.count)
+            prefixedLogger.trace(
+                "cleaning \(IntlUtil.toLocaleString(emptyDirs.count)) empty director\(emptyDirs.count == 1 ? "y" : "ies")"
+            )
+            if options.getCleanDryRun() {
+                prefixedLogger.info(
+                    "paths skipped from cleaning (dry run):\n\(emptyDirs.map { "  \($0)" }.joined(separator: "\n"))"
+                )
+            } else {
+                await trashOrDelete(emptyDirs)
+            }
+            // Deleting some empty directories could leave others newly empty
+            emptyDirs = await Self.getEmptyDirs(dirsToClean)
+        }
+
+        prefixedLogger.trace("done cleaning files in output")
+        return filesToClean.sorted { $0.localizedCompare($1) == .orderedAscending }
     }
 
-    // ...but if that doesn't work, delete the leftovers
-    let existSemaphore = MappableSemaphore(Defaults.OUTPUT_CLEANER_BATCH_SIZE)
-    let existingFilePathsCheck = await existSemaphore.map(
-      filePaths,
-      func async(filePath) => await FsUtil.exists(filePath),
-    )
-    let existingFilePaths = filePaths.filter(
-      (_filePath, idx) => existingFilePathsCheck.at(idx) == true,
-    )
-    if (existingFilePaths.count > 0) {
-      self.progressBar.setSymbol(ProgressBarSymbol.DELETING)
-    }
-    for (let i = 0; i < existingFilePaths.count; i += Defaults.OUTPUT_CLEANER_BATCH_SIZE) {
-      let filePathsChunk = existingFilePaths.slice(i, i + Defaults.OUTPUT_CLEANER_BATCH_SIZE)
-      self.prefixedLogger.info(
-        "deleting cleaned path\(filePathsChunk.count == 1 ? '' : 's'):\n${filePathsChunk.map((filePath) => "  ${filePath}").join('\n')}",
-      )
-      await AsyncUtil.all(
-        filePathsChunk.map({ filePath in
-          try {
-            await FsUtil.rm(filePath, { force: true })
-          } catch (error) {
-            self.prefixedLogger.error("\(filePath): failed to delete: \(error)")
-          }
-        }),
-      )
-    }
-  }
+    private func trashOrDelete(_ filePaths: [String]) async {
+        // Prefer recycling...
+        for filePathsChunk in filePaths.chunked(into: Defaults.outputCleanerBatchSize) {
+            progressBar.setInProgress(filePathsChunk.count)
+            prefixedLogger.info(
+                "recycling cleaned path\(filePathsChunk.count == 1 ? "" : "s"):\n\(filePathsChunk.map { "  \($0)" }.joined(separator: "\n"))"
+            )
+            do {
+                try await Self.trash(filePathsChunk)
+            } catch {
+                prefixedLogger.warn(
+                    "failed to recycle \(filePathsChunk.count) path\(filePathsChunk.count == 1 ? "" : "s"): \(error)"
+                )
+            }
+            progressBar.incrementCompleted(filePathsChunk.count)
+        }
 
-  private async backupFiles(backupDir: String, filePaths: String[]) async throws -> void {
-    let semaphore = MappableSemaphore(self.options.getWriterThreads())
-    await semaphore.map(filePaths, { filePath in
-      self.progressBar.incrementInProgress()
-      let backupPath = NSStringPath.join(backupDir, NSStringPath.basename(filePath))
-      let increment = 0
-      while (await FsUtil.exists(backupPath)) {
-        increment += 1
-        let { name, ext } = NSStringPath.parse(filePath)
-        backupPath = NSStringPath.join(backupDir, "\(name) (\(increment))\(ext)")
-      }
-
-      self.prefixedLogger.info("moving cleaned path: \(filePath) -> \(backupPath)")
-      let backupPathDir = NSStringPath.dirname(backupPath)
-      if (!(await FsUtil.exists(backupPathDir))) {
-        await FsUtil.mkdir(backupPathDir, { recursive: true })
-      }
-      try {
-        await FsUtil.mv(filePath, backupPath)
-      } catch (error) {
-        self.prefixedLogger.warn("failed to move \(filePath) -> \(backupPath): \(error)")
-      }
-      self.progressBar.incrementCompleted()
-    })
-  }
-
-  private static async getEmptyDirs(dirsToClean: String | string[]) async throws -> string[] {
-    if (Array.isArray(dirsToClean)) {
-      func return(
-        await AsyncUtil.mapLimit(
-          dirsToClean,
-          Defaults.MAX_FS_THREADS,
-          func async(dirToClean: String) => await self.getEmptyDirs(dirToClean),
-        )
-      )
-        .flatMap { $0 })
-        .reduce(into: []) { r, v in if !r.contains(v) { r.append(v) } }
+        // ...but if that doesn't work, delete the leftovers
+        var existingFilePaths: [String] = []
+        for filePath in filePaths where await FsUtil.exists(filePath) {
+            existingFilePaths.append(filePath)
+        }
+        if !existingFilePaths.isEmpty {
+            progressBar.setSymbol(ProgressBarSymbol.deleting)
+        }
+        for filePathsChunk in existingFilePaths.chunked(into: Defaults.outputCleanerBatchSize) {
+            prefixedLogger.info(
+                "deleting cleaned path\(filePathsChunk.count == 1 ? "" : "s"):\n\(filePathsChunk.map { "  \($0)" }.joined(separator: "\n"))"
+            )
+            await withTaskGroup(of: Void.self) { group in
+                for filePath in filePathsChunk {
+                    group.addTask {
+                        do {
+                            try await FsUtil.rm(filePath, force: true)
+                        } catch {
+                            self.prefixedLogger.error("\(filePath): failed to delete: \(error)")
+                        }
+                    }
+                }
+            }
+        }
     }
 
-    // Find all subdirectories and files in the directory
-    if (!(await FsUtil.exists(dirsToClean))) {
-      return []
-    }
-    let subPaths = (await fs.promises.readdir(dirsToClean))
-      .filter((basename) => FsUtil.isNotJunk(basename))
-      .map((basename) => NSStringPath.join(dirsToClean, basename))
-    // Categorize the subdirectories and files
-    let subDirs: String[] = []
-    let subFiles: String[] = []
-    await AsyncUtil.mapLimit(subPaths, Defaults.MAX_FS_THREADS, { subPath: String in
-      if (await FsUtil.isDirectory(subPath)) {
-        subDirs.append(subPath)
-      } else {
-        subFiles.append(subPath)
-      }
-    })
-    // If there are no subdirectories or files, self directory is empty
-    if (subDirs.count == 0 && subFiles.count == 0) {
-      return [dirsToClean]
+    private func backupFiles(backupDir: String, filePaths: [String]) async {
+        let threads = max(options.getWriterThreads(), 1)
+        await withTaskGroup(of: Void.self) { group in
+            var iterator = filePaths.makeIterator()
+            var running = 0
+
+            func enqueue(_ filePath: String) {
+                running += 1
+                group.addTask {
+                    self.progressBar.incrementInProgress(1)
+
+                    var backupPath = (backupDir as NSString).appendingPathComponent(
+                        (filePath as NSString).lastPathComponent
+                    )
+                    var increment = 0
+                    while await FsUtil.exists(backupPath) {
+                        increment += 1
+                        let name = ((filePath as NSString).lastPathComponent as NSString).deletingPathExtension
+                        let ext = (filePath as NSString).pathExtension
+                        let suffix = ext.isEmpty ? "" : ".\(ext)"
+                        backupPath = (backupDir as NSString).appendingPathComponent("\(name) (\(increment))\(suffix)")
+                    }
+
+                    self.prefixedLogger.info("moving cleaned path: \(filePath) -> \(backupPath)")
+                    let backupPathDir = (backupPath as NSString).deletingLastPathComponent
+                    if !(await FsUtil.exists(backupPathDir)) {
+                        try? await FsUtil.mkdir(backupPathDir, recursive: true)
+                    }
+                    do {
+                        _ = try await FsUtil.mv(oldPath: filePath, newPath: backupPath)
+                    } catch {
+                        self.prefixedLogger.warn("failed to move \(filePath) -> \(backupPath): \(error)")
+                    }
+                    self.progressBar.incrementCompleted(1)
+                }
+            }
+
+            while running < threads, let filePath = iterator.next() {
+                enqueue(filePath)
+            }
+            for await _ in group {
+                running -= 1
+                if let filePath = iterator.next() {
+                    enqueue(filePath)
+                }
+            }
+        }
     }
 
-    // Otherwise, recurse and look for empty subdirectories
-    func return(
-      await AsyncUtil.mapLimit(
-        subDirs,
-        Defaults.MAX_FS_THREADS,
-        func async(subDir: String) => await self.getEmptyDirs(subDir),
-      )
-    ).flatMap { $0 })
-  }
+    private static func trash(_ filePaths: [String]) async throws {
+        #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS)
+        for filePath in filePaths {
+            var resultingURL: NSURL?
+            try FileManager.default.trashItem(
+                at: URL(fileURLWithPath: filePath),
+                resultingItemURL: &resultingURL
+            )
+        }
+        #else
+        for filePath in filePaths {
+            try await FsUtil.rm(filePath, force: true, recursive: true)
+        }
+        #endif
+    }
+
+    private static func getEmptyDirs(_ dirsToClean: [String]) async -> [String] {
+        var results: [String] = []
+        await withTaskGroup(of: [String].self) { group in
+            var iterator = dirsToClean.makeIterator()
+            var running = 0
+            let limit = Defaults.maxFsThreads
+
+            func enqueue(_ dir: String) {
+                running += 1
+                group.addTask { await getEmptyDirs(dir) }
+            }
+
+            while running < limit, let dir = iterator.next() {
+                enqueue(dir)
+            }
+            for await dirs in group {
+                results.append(contentsOf: dirs)
+                running -= 1
+                if let dir = iterator.next() {
+                    enqueue(dir)
+                }
+            }
+        }
+        return ArrayUtil.unique(results)
+    }
+
+    private static func getEmptyDirs(_ dirToClean: String) async -> [String] {
+        guard await FsUtil.exists(dirToClean) else { return [] }
+
+        let basenames: [String]
+        do {
+            basenames = try FileManager.default.contentsOfDirectory(atPath: dirToClean)
+                .filter { FsUtil.isNotJunk($0) }
+        } catch {
+            return []
+        }
+
+        let subPaths = basenames.map { (dirToClean as NSString).appendingPathComponent($0) }
+        var subDirs: [String] = []
+        var subFiles: [String] = []
+
+        await withTaskGroup(of: (String, Bool).self) { group in
+            var iterator = subPaths.makeIterator()
+            var running = 0
+            let limit = Defaults.maxFsThreads
+
+            func enqueue(_ subPath: String) {
+                running += 1
+                group.addTask {
+                    (subPath, await FsUtil.isDirectory(subPath))
+                }
+            }
+
+            while running < limit, let subPath = iterator.next() {
+                enqueue(subPath)
+            }
+            for await (subPath, isDir) in group {
+                if isDir {
+                    subDirs.append(subPath)
+                } else {
+                    subFiles.append(subPath)
+                }
+                running -= 1
+                if let next = iterator.next() {
+                    enqueue(next)
+                }
+            }
+        }
+
+        if subDirs.isEmpty && subFiles.isEmpty {
+            return [dirToClean]
+        }
+
+        var nested: [String] = []
+        await withTaskGroup(of: [String].self) { group in
+            var iterator = subDirs.makeIterator()
+            var running = 0
+            let limit = Defaults.maxFsThreads
+
+            func enqueue(_ subDir: String) {
+                running += 1
+                group.addTask { await getEmptyDirs(subDir) }
+            }
+
+            while running < limit, let subDir = iterator.next() {
+                enqueue(subDir)
+            }
+            for await dirs in group {
+                nested.append(contentsOf: dirs)
+                running -= 1
+                if let subDir = iterator.next() {
+                    enqueue(subDir)
+                }
+            }
+        }
+        return nested
+    }
+}
+
+private extension Array {
+    func chunked(into size: Int) -> [[Element]] {
+        guard size > 0 else { return isEmpty ? [] : [self] }
+        var chunks: [[Element]] = []
+        var index = 0
+        while index < count {
+            chunks.append(Array(self[index..<min(index + size, count)]))
+            index += size
+        }
+        return chunks
+    }
 }

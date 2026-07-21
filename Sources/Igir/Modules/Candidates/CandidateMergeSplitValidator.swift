@@ -10,7 +10,7 @@ public final class CandidateMergeSplitValidator: Module {
     }
 
     @discardableResult
-    public func validate(dat: DAT, candidates: [WriteCandidate]) async -> [String] {
+    public func validate(dat: any DAT, candidates: [WriteCandidate]) async -> [String] {
         guard !candidates.isEmpty else {
             prefixedLogger.trace("\(dat.getName()): no candidates to validate merged & split ROM sets for")
             return []

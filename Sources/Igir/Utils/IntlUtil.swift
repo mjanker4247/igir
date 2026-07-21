@@ -1,6 +1,6 @@
 import Foundation
 
-/// Polyfill functionality for locale-aware number formatting.
+/// Locale-aware number formatting via NumberFormatter.
 public enum IntlUtil {
     private static var paddedNumberFormatterCache: [Int?: NumberFormatter] = [:]
     private static let cacheLock = NSLock()

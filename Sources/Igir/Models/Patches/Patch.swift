@@ -1,7 +1,5 @@
 import Foundation
 
-public typealias FsReadCallback = @Sendable (Int, Int?) -> Void
-
 /// Base class for ROM patches.
 open class Patch: @unchecked Sendable {
     private let file: File
@@ -39,7 +37,7 @@ open class Patch: @unchecked Sendable {
 
     open func toString() -> String {
         var s = "\(file.toString()) (\(crcBefore) → \(crcAfter ?? "????????")"
-        if let sizeAfter, sizeAfter > 0 { s += ", \(FsUtil.sizeReadable(sizeAfter))" }
+        if let sizeAfter, sizeAfter > 0 { s += ", \(FsUtil.sizeReadable(Int64(sizeAfter)))" }
         return s + ")"
     }
 

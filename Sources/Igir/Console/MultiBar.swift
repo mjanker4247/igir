@@ -142,3 +142,19 @@ public final class MultiBar: @unchecked Sendable {
         Self.lock.unlock()
     }
 }
+
+public extension MultiBar {
+    func addSingleBar(
+        name: String? = nil,
+        symbol: ColoredSymbol? = nil,
+        total: Int = 0,
+        progressBarSizeMultiplier: Double = 1
+    ) -> SingleBar {
+        addSingleBar(options: SingleBarOptions(
+            symbol: symbol,
+            name: name,
+            progressBarSizeMultiplier: progressBarSizeMultiplier,
+            total: total
+        ))
+    }
+}

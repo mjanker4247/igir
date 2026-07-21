@@ -1,6 +1,6 @@
 import Foundation
 
-/// Protocol surface used by CandidateWriterSemaphore until WriteCandidate is migrated.
+/// Protocol used by CandidateWriterSemaphore to limit concurrent writes by output path.
 public protocol WriteCandidateProtocol: Sendable {
     func getName() -> String
     func getOutputFilePaths() -> [String]

@@ -65,7 +65,7 @@ public final class CandidateArchiveFileHasher: Module {
                         .uniqued(by: \.getFilePath)
 
                     let hashedArchiveFiles = try await self.mappableSemaphore.map(uniqueInputArchiveFiles) { archiveFile in
-                        self.progressBar.incrementInProgress()
+                        self.progressBar.incrementInProgress(1)
                         self.prefixedLogger.trace(
                             "\(dat.getName()): \(candidate.getName()): calculating checksums for: \(archiveFile)"
                         )
@@ -82,7 +82,7 @@ public final class CandidateArchiveFileHasher: Module {
                         ) { progress in
                             childBar.setCompleted(progress)
                         }
-                        self.progressBar.incrementCompleted()
+                        self.progressBar.incrementCompleted(1)
                         return hashedArchiveFile
                     }
 

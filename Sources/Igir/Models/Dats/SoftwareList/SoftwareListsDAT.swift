@@ -3,6 +3,11 @@ import Foundation
 public struct SoftwareListsDATProps: Sendable {
     public var filePath: String?
     public var softwarelist: [SoftwareListDAT]?
+
+    public init(filePath: String? = nil, softwarelist: [SoftwareListDAT]? = nil) {
+        self.filePath = filePath
+        self.softwarelist = softwarelist
+    }
 }
 
 public final class SoftwareListsDAT: DATBase, @unchecked Sendable {

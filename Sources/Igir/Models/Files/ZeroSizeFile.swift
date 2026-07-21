@@ -34,15 +34,9 @@ public final class ZeroSizeFile: File, @unchecked Sendable {
         throw IgirException("\(type(of: self)) can't have a header")
     }
 
-    public override func withoutFileHeader() -> File {
-        throw IgirException("\(type(of: self)) can't have a header")
-    }
+    public override func withoutFileHeader() -> File { self }
 
-    public override func withPaddings(_ paddings: [ROMPadding]) -> File {
-        throw IgirException("\(type(of: self)) can't be padded")
-    }
+    public override func withPaddings(_ paddings: [ROMPadding]) -> File { self }
 
-    public override func withPatch(_ patch: Patch) -> File {
-        throw IgirException("\(type(of: self)) can't be patched")
-    }
+    public override func withPatch(_ patch: Patch) -> File { self }
 }

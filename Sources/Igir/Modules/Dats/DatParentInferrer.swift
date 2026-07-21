@@ -93,18 +93,18 @@ public final class DatParentInferrer: Module {
                     return game.withProps(GameProps(cloneOf: nil, cloneOfId: nil))
                 }
                 if retailParent.getId() != nil {
-                    return game.withProps(GameProps(cloneOfId: retailParent.getId(), cloneOf: nil))
+                    return game.withProps(GameProps(cloneOf: nil, cloneOfId: retailParent.getId()))
                 }
-                return game.withProps(GameProps(cloneOfId: nil, cloneOf: retailParent.getName()))
+                return game.withProps(GameProps(cloneOf: retailParent.getName(), cloneOfId: nil))
             }
 
             if idx == 0 {
                 return game.withProps(GameProps(cloneOf: nil, cloneOfId: nil))
             }
             if games[0].getId() != nil {
-                return game.withProps(GameProps(cloneOfId: games[0].getId(), cloneOf: nil))
+                return game.withProps(GameProps(cloneOf: nil, cloneOfId: games[0].getId()))
             }
-            return game.withProps(GameProps(cloneOfId: nil, cloneOf: games[0].getName()))
+            return game.withProps(GameProps(cloneOf: games[0].getName(), cloneOfId: nil))
         }
     }
 

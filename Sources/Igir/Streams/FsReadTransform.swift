@@ -2,12 +2,12 @@ import Foundation
 
 public typealias FsReadCallback = @Sendable (Int, Int?) -> Void
 
-/// Tracks how many bytes have been read and calls a callback, mirroring the Node transform stream.
+/// Tracks how many bytes have been read and reports progress via a callback.
 public struct FsReadTransform: Sendable {
     public let callback: FsReadCallback
     private var progress = 0
 
-    public init(_ callback: @escaping FsReadCallback) {
+    public init(_ callback: @escaping @Sendable (Int, Int?) -> Void) {
         self.callback = callback
     }
 
@@ -38,7 +38,13 @@ public enum FsReadPipeline {
         while true {
             let chunk = try input.read(upToCount: chunkSize) ?? Data()
             if chunk.isEmpty { break }
-            let outChunk = transform.map { var t = $0; return t.transform(chunk) } ?? chunk
+            let outChunk: Data
+            if var t = transform {
+                outChunk = t.transform(chunk)
+                transform = t
+            } else {
+                outChunk = chunk
+            }
             try output.write(contentsOf: outChunk)
         }
     }

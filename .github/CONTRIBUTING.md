@@ -4,7 +4,7 @@ Welcome! If you're viewing this, it means that you're likely interested in contr
 
 The following is a set of guidelines for contributing to Igir. These guidelines are published to clarify expectations and reduce potential conflict of opinions.
 
-## 💡 Feature requests & bug reports
+## Feature requests & bug reports
 
 Feedback is a gift! Your feature requests and bug reports help improve the project for everyone.
 
@@ -12,7 +12,7 @@ If you have an idea for a new feature, please [search for if an active issue alr
 
 If you are experiencing an issues, please submit a detailed [bug report](https://github.com/emmercm/igir/issues/new/choose) in GitHub.
 
-## 💬 Discussions
+## Discussions
 
 [GitHub discussions](https://github.com/emmercm/igir/discussions) are a great tool for a number of topics:
 
@@ -23,114 +23,36 @@ If you are experiencing an issues, please submit a detailed [bug report](https:/
 
 Discussions are intended to be low-pressure spaces for questions and collaboration, please feel free to use them openly!
 
-## 📐 Coding standards
+## Coding standards
 
-Igir is written in [TypeScript](https://www.typescriptlang.org/). Why TypeScript and not something compiled? Mainly because of the maintainer's familiarity, JavaScript's popularity, and JavaScript's ecosystem of available libraries. Much of the more CPU-intensive operations such as calculating checksums is handled by low-level libraries anyway.
+Igir is written in **Swift** as a Swift Package (`Package.swift`). Prefer:
 
-TypeScript can have a lot of flaws, though, so here are the tenets that Igir abides by:
+- async/await and actors for concurrency
+- Codable / typed models over dictionary trees
+- Foundation and well-maintained SPM packages over bespoke wrappers
+- Idiomatic Swift APIs (properties over `getFoo()`/`setFoo()` when touching new code)
 
-- **Version:** the TypeScript version is kept up to date automatically.
-- **`target` and `module`:** is set to the newest version that the minimum Node.js version supports.
-- **Typing:** the use of `any` is disallowed and `unknown` is only used where necessary. There is little point in using TypeScript if you don't require strict typing everywhere.
-- **Erasable syntax:** the TypeScript config is set to allow [erasable syntax](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-8.html) only with the hope that future Node.js versions will support TypeScript without the need for transpiling.
+## Getting started
 
-Igir also abides by these Node.js tenets:
-
-- **Current version:** is kept up to date automatically with whatever major LTS version is in [active support](https://endoflife.date/nodejs).
-- **Minimum version:** automated tests will guarantee support with the oldest major LTS version still in [security support](https://endoflife.date/nodejs).
-
-### Code style
-
-Igir uses [ESLint](https://eslint.org/) as its linter and [Prettier](https://prettier.io/) as its style enforcer. Rules have been specifically chosen to increase code consistency, safety, readability, and maintainability.
-
-All code changes must pass the existing ESLint rules. Discussions on adding, removing, and changing ESLint rules should happen outside of pull requests that contain code changes, in their own dedicated pull request or discussion thread (above).
-
-## 🫴 Code contributions
-
-### Environment setup
-
-First, you will want to check out Igir's source code from GitHub:
+1. Install Swift 5.9+ and Homebrew `zstd` (for the zstd C wrapper).
+2. Clone the repo and open it in Xcode or use the CLI:
 
 ```shell
-git clone --recurse-submodules https://github.com/emmercm/igir.git
+swift build
+swift test
+swift run igir --help
 ```
 
-Igir is written in TypeScript for the Node.js runtime. The current version of Node.js that Igir uses is defined under the `"volta"` object in the `package.json` file. After [installing](https://docs.volta.sh/guide/getting-started), Volta will make sure you're always using the correct Node.js version.
-
-Third-party dependencies are managed and easily installed with [npm](https://docs.npmjs.com/about-npm):
+For tests that should treat the process as a test runner (null terminal, unique temp dirs, no file cache persistence), set:
 
 ```shell
-npm install
+export IGIR_TEST=1
 ```
 
-Scripts are defined for common npm commands:
+## Pull requests
 
-```shell
-npm start -- [arguments..]
-npm test
-npm pack
-```
+When submitting a PR:
 
-### Running code
-
-A script has been defined for the `npm start` command to easily run Igir:
-
-```shell
-npm start -- [commands..] [options]
-```
-
-for example:
-
-```shell
-npm start -- report --dat *.dat --input ROMs
-```
-
-### Automated tests
-
-Igir uses [Vitest](https://vitest.dev/) as its testing framework, and it uses [Codecov](https://about.codecov.io/) to ensure a minimum amount of test coverage.
-
-All code changes must come with appropriate automated tests to prove correctness and to protect against future regressions.
-
-### Docs
-
-Igir uses [MkDocs](https://www.mkdocs.org/) to turn Markdown files into a documentation website.
-
-Appropriate updates must be made to all relevant documentation pages if functionality is added, removed, or changed.
-
-### Git commit messages
-
-Igir is configured to squash-merge all pull requests, such that only the pull request title ends up in the commit history of the main branch. This means that individual commit messages are less important, and it puts more emphasis on quality pull request titles & descriptions.
-
-That said, quality commit messages help future maintainers understand past intentions. Please use your best judgement on descriptive, clear, and concise commit messages.
-
-### Pull request checklist
-
-Here are steps that should be completed before submitting a pull request:
-
-- [ ] Validate your change works as expected locally by running Igir (not just the unit tests)
-- [ ] Unit tests have been added to cover your change
-- [ ] `npm test` has been run locally for your change, to validate:
-  - Your added and changed tests are passing
-  - Your added and changed code adheres to the linter settings
-- [ ] Appropriate docs have been added or changed for your change
-- [ ] Your branch has no conflicts with the main (destination) branch
-
-### Pull requests
-
-To contribute code changes, you will need to:
-
-1. [Fork the repository](https://github.com/emmercm/igir/fork)
-2. Create a new branch in your copy of the repository
-3. Make any intended changes
-4. Complete the above pull request checklist
-5. [Create a pull request](https://github.com/emmercm/igir/compare), complete with a meaningful title and description
-6. Ensure that all GitHub status checks are passing, otherwise address the related issue(s)
-   1. Running tests in GitHub may require maintainer approval
-
-## ⚖️ License
-
-Igir is licensed under [GNU General Public License v3.0](https://github.com/emmercm/igir/blob/main/LICENSE).
-
-✅ That means that Igir can be used for free commercially, can be modified, can be distributed, and can be used for private use.
-
-⚠️ But it also means that distribution of closed-source versions is _not_ allowed.
+- [ ] `swift build` succeeds locally (or document native dependency gaps such as missing `zstd.h`)
+- [ ] `swift test` has been run for the areas you touched
+- [ ] Behavior changes are called out in the PR description

@@ -7,6 +7,6 @@ public class Module {
 
     public init(progressBar: ProgressBar, loggerPrefix: String) {
         self.progressBar = progressBar
-        self.prefixedLogger = Logger.shared.child(loggerPrefix)
+        self.prefixedLogger = logger.child(loggerPrefix)
     }
 }

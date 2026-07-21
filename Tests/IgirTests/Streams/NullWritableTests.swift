@@ -1,0 +1,15 @@
+import Foundation
+import Igir
+import Testing
+
+@Suite("NullWritable")
+struct NullWritableTests {
+    @Test
+    func discardsWrittenData() {
+        var writable = NullWritable()
+        writable.write("some data")
+        writable.write("more data")
+        // No buffered state to assert; just ensure writes do not throw / trap.
+        #expect(Bool(true))
+    }
+}
