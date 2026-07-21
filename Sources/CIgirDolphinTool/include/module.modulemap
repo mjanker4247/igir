@@ -1,0 +1,4 @@
+module CIgirDolphinTool [system] {
+    header "igir_dolphin_tool.h"
+    export *
+}

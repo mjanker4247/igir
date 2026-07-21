@@ -1,0 +1,4 @@
+module CIgirZstd [system] {
+    header "igir_zstd.h"
+    export *
+}

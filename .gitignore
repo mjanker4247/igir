@@ -111,6 +111,8 @@ Heap.*.md
 
 # Custom
 dist/
+.build/
+graphify-out/
 /package
 packages/*/build/**
 packages/*/package-lock.json

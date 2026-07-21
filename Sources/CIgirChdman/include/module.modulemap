@@ -1,0 +1,4 @@
+module CIgirChdman [system] {
+    header "igir_chdman.h"
+    export *
+}
