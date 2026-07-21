@@ -9,14 +9,14 @@ public enum PatchFactory {
     }
 
     private static let patchParsers: [PatchParser] = [
-        PatchParser(extensions: APSPatch.supportedExtensions, fileSignatures: [APSPatch.fileSignature], factory: APSPatch.patchFrom),
-        PatchParser(extensions: BPSPatch.supportedExtensions, fileSignatures: [BPSPatch.fileSignature], factory: BPSPatch.patchFrom),
-        PatchParser(extensions: DPSPatch.supportedExtensions, fileSignatures: [], factory: DPSPatch.patchFrom),
-        PatchParser(extensions: IPSPatch.supportedExtensions, fileSignatures: IPSPatch.fileSignatures, factory: IPSPatch.patchFrom),
-        PatchParser(extensions: NinjaPatch.supportedExtensions, fileSignatures: [NinjaPatch.fileSignature], factory: NinjaPatch.patchFrom),
-        PatchParser(extensions: PPFPatch.supportedExtensions, fileSignatures: [PPFPatch.fileSignature], factory: PPFPatch.patchFrom),
-        PatchParser(extensions: UPSPatch.supportedExtensions, fileSignatures: [UPSPatch.fileSignature], factory: UPSPatch.patchFrom),
-        PatchParser(extensions: VcdiffPatch.supportedExtensions, fileSignatures: [VcdiffPatch.fileSignature], factory: VcdiffPatch.patchFrom),
+        PatchParser(extensions: APSPatch.supportedExtensions, fileSignatures: [APSPatch.fileSignature], factory: { try APSPatch.patchFrom($0) }),
+        PatchParser(extensions: BPSPatch.supportedExtensions, fileSignatures: [BPSPatch.fileSignature], factory: { try BPSPatch.patchFrom($0) }),
+        PatchParser(extensions: DPSPatch.supportedExtensions, fileSignatures: [], factory: { try DPSPatch.patchFrom($0) }),
+        PatchParser(extensions: IPSPatch.supportedExtensions, fileSignatures: IPSPatch.fileSignatures, factory: { try IPSPatch.patchFrom($0) }),
+        PatchParser(extensions: NinjaPatch.supportedExtensions, fileSignatures: [NinjaPatch.fileSignature], factory: { try NinjaPatch.patchFrom($0) }),
+        PatchParser(extensions: PPFPatch.supportedExtensions, fileSignatures: [PPFPatch.fileSignature], factory: { try PPFPatch.patchFrom($0) }),
+        PatchParser(extensions: UPSPatch.supportedExtensions, fileSignatures: [UPSPatch.fileSignature], factory: { try UPSPatch.patchFrom($0) }),
+        PatchParser(extensions: VcdiffPatch.supportedExtensions, fileSignatures: [VcdiffPatch.fileSignature], factory: { try VcdiffPatch.patchFrom($0) }),
     ]
 
     private static let maxHeaderLengthBytes: Int = patchParsers
@@ -53,16 +53,8 @@ public enum PatchFactory {
         return nil
     }
 
-    private static func readHeaderHex(_ readable: AsyncStream<Data>, length: Int) async throws -> String {
-        var chunks: [Data] = []
-        var readBytes = 0
-        for await chunk in readable {
-            if chunk.isEmpty { continue }
-            chunks.append(chunk)
-            readBytes += chunk.count
-            if readBytes >= length { break }
-        }
-        let combined = chunks.reduce(into: Data()) { $0.append($1) }
-        return combined.prefix(length).map { String(format: "%02x", $0) }.joined()
+    private static func readHeaderHex(_ readable: FileHandle, length: Int) async throws -> String {
+        let data = try readable.readToEnd() ?? Data()
+        return data.prefix(length).map { String(format: "%02x", $0) }.joined()
     }
 }

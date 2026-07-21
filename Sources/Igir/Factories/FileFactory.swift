@@ -1,4 +1,5 @@
 import Foundation
+import IgirPackages
 
 public enum CacheMode: Int, Sendable {
     case respectCachedValue = 1

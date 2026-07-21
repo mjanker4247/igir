@@ -51,9 +51,10 @@ public final class FileCache: @unchecked Sendable {
 
     public func save() async throws {
         guard enabled else { return }
-        prefixedLogger.trace("saving: \(cache.getFilePath() ?? "")")
+        let cachePath = await cache.getFilePath() ?? ""
+        prefixedLogger.trace("saving: \(cachePath)")
         try await cache.save()
-        prefixedLogger.trace("saved: \(cache.getFilePath() ?? "")")
+        prefixedLogger.trace("saved: \(cachePath)")
     }
 
     public func getOrComputeFileChecksums(
@@ -75,7 +76,7 @@ public final class FileCache: @unchecked Sendable {
             )
             computedFile = try await File.fileOf(FileProps(
                 filePath: filePath,
-                size: stats.size,
+                size: Int(stats.size),
                 checksumBitmask: bitmask,
                 crc32: checksums.crc32,
                 md5: checksums.md5,
@@ -83,13 +84,13 @@ public final class FileCache: @unchecked Sendable {
                 sha256: checksums.sha256
             ))
             return CacheValue(
-                fileSize: stats.size,
+                fileSize: Int(stats.size),
                 modifiedTimeSec: stats.mtimeS,
                 value: .fileProps(computedFile!.toFileProps())
             )
         } shouldRecompute: { cached in
             if shouldForceRecompute { return true }
-            if cached.fileSize != stats.size { return true }
+            if cached.fileSize != Int(stats.size) { return true }
             if cached.modifiedTimeSec != stats.mtimeS { return true }
             guard case .fileProps(let props) = cached.value else { return true }
             let existing = Self.bitmaskFromProps(props)
@@ -130,13 +131,13 @@ public final class FileCache: @unchecked Sendable {
             )
             computedEntries = rawEntries.compactMap { $0 as? ArchiveEntry<A> }
             return CacheValue(
-                fileSize: stats.size,
+                fileSize: Int(stats.size),
                 modifiedTimeSec: stats.mtimeS,
                 value: .archiveEntryProps(computedEntries!.map { $0.toEntryProps() })
             )
         } shouldRecompute: { cached in
             if shouldForceRecompute { return true }
-            if cached.fileSize != stats.size { return true }
+            if cached.fileSize != Int(stats.size) { return true }
             if cached.modifiedTimeSec != stats.mtimeS { return true }
             guard case .archiveEntryProps(let entries) = cached.value else { return true }
             if entries.isEmpty { return true }
@@ -204,13 +205,13 @@ public final class FileCache: @unchecked Sendable {
 
         let cachedValue = try await cache.getOrComputeAnyKeys(cacheKeys) {
             CacheValue(
-                fileSize: stats?.size,
+                fileSize: stats.map { Int($0.size) },
                 modifiedTimeSec: stats?.mtimeS,
                 version: currentVersion,
                 value: .string(try await runnable() ?? "")
             )
         } shouldRecompute: { cached in
-            if let stats, cached.fileSize != stats.size { return true }
+            if let stats, cached.fileSize != Int(stats.size) { return true }
             if let stats, cached.modifiedTimeSec != stats.mtimeS { return true }
             guard case .string(let name) = cached.value else { return true }
             if name.isEmpty {
@@ -274,7 +275,7 @@ public final class FileCache: @unchecked Sendable {
                 fillByteToProps[fillByte] = existing
             }
         }
-        return fillByteToProps.values.map { ROMPadding(props: $0) }
+        return fillByteToProps.values.map { ROMPadding($0) }
     }
 
     public func getOrComputeTzValidation(
@@ -289,19 +290,19 @@ public final class FileCache: @unchecked Sendable {
         let cachedValue = try await cache.getOrCompute(cacheKey) { _ in
             let result: ValidationResult
             do {
-                result = try await TZValidator.validate(ZipReader(path: zip.getFilePath()))
+                result = try await TZValidator.validate(ZipReader(zipFilePath: zip.getFilePath()))
             } catch {
                 result = .invalid
             }
             return CacheValue(
-                fileSize: stats.size,
+                fileSize: Int(stats.size),
                 modifiedTimeSec: stats.mtimeS,
                 version: Self.validationResultVersion,
                 value: .string(String(result.rawValue))
             )
         } shouldRecompute: { cached in
             if shouldForceRecompute { return true }
-            if cached.fileSize != stats.size { return true }
+            if cached.fileSize != Int(stats.size) { return true }
             if cached.modifiedTimeSec != stats.mtimeS { return true }
             guard case .string(let key) = cached.value else { return true }
             guard let result = ValidationResult(rawValue: Int(key) ?? -1) else { return true }
