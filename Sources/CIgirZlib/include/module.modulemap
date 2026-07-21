@@ -1,4 +1,4 @@
-module CIgirZlib [system] {
+module CIgirZlib {
     header "igir_zlib.h"
     export *
 }

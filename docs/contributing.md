@@ -34,7 +34,7 @@ Igir is written in **Swift** as a Swift Package (`Package.swift`). Prefer:
 
 ## Getting started
 
-1. Install Swift 5.9+ and Homebrew `zstd` (for the zstd C wrapper).
+1. Install Swift 5.9+ and Homebrew `zstd` (for the zstd C wrapper). zlib is provided by the SPM `zlib` package.
 2. Clone the repo and open it in Xcode or use the CLI:
 
 ```shell

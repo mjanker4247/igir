@@ -93,15 +93,13 @@ var targets: [Target] = [
 
     .target(
         name: "CIgirZlib",
+        dependencies: [
+            .product(name: "ZLibC", package: "zlib"),
+        ],
         path: "Sources/CIgirZlib",
         publicHeadersPath: "include",
         cSettings: [
             .headerSearchPath("include"),
-            .unsafeFlags(["-I/opt/homebrew/include", "-I/usr/local/include"], .when(platforms: [.macOS])),
-        ],
-        linkerSettings: [
-            .linkedLibrary("z"),
-            .unsafeFlags(["-L/opt/homebrew/lib", "-L/usr/local/lib"], .when(platforms: [.macOS])),
         ]
     ),
     .target(name: "IgirZlib", dependencies: ["CIgirZlib"]),
@@ -270,6 +268,7 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-algorithms.git", from: "1.2.0"),
         .package(url: "https://github.com/1024jp/GzipSwift.git", from: "6.0.0"),
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.3.0"),
+        .package(url: "https://github.com/the-swift-collective/zlib.git", from: "1.3.2"),
     ],
     targets: targets
 )
