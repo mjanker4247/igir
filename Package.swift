@@ -56,7 +56,10 @@ var targets: [Target] = [
             "IgirDolphinTool",
             "IgirZlib",
         ],
-        path: "Sources/Igir"
+        path: "Sources/Igir",
+        resources: [
+            .copy("Modules/Candidates/Utils/ConsoleTokens.json"),
+        ]
     ),
     .executableTarget(
         name: "IgirCLI",

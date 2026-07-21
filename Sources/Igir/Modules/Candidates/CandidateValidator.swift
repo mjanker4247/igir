@@ -46,7 +46,7 @@ public final class CandidateValidator: Module {
             let uniqueInputFiles = uniqueCandidates
                 .flatMap { $0.getRomsWithFiles() }
                 .map { $0.getInputFile() }
-                .uniqued(by: { $0.description })
+                .uniqued(by: { $0.toString() })
 
             guard uniqueInputFiles.count > 1 else { return nil }
 
@@ -58,7 +58,7 @@ public final class CandidateValidator: Module {
             return uniqueCandidates
         }
         .flatMap { $0 }
-        .uniqued()
+        .uniqued(by: { $0.hashCode() })
     }
 }
 

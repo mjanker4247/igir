@@ -67,8 +67,8 @@ public final class CandidateWriter: Module {
         let candidateProtocols: [any WriteCandidateProtocol] = writableCandidates
         try await candidateSemaphore.map(candidates: candidateProtocols) { (candidate: any WriteCandidateProtocol) -> Void in
             guard let writeCandidate = candidate as? WriteCandidate else { return }
-            progressBar.incrementInProgress(1)
-            prefixedLogger.trace(
+            self.progressBar.incrementInProgress(1)
+            self.prefixedLogger.trace(
                 "\(dat.getName()): \(writeCandidate.getName()): \(self.options.shouldWrite() ? "writing" : "testing") candidate"
             )
 
@@ -79,10 +79,10 @@ public final class CandidateWriter: Module {
                 try await self.writeRaw(dat: dat, candidate: writeCandidate)
             }
 
-            prefixedLogger.trace(
+            self.prefixedLogger.trace(
                 "\(dat.getName()): \(writeCandidate.getName()): done \(self.options.shouldWrite() ? "writing" : "testing") candidate"
             )
-            progressBar.incrementCompleted(1)
+            self.progressBar.incrementCompleted(1)
         }
 
         prefixedLogger.trace(
@@ -119,7 +119,7 @@ public final class CandidateWriter: Module {
         let childBar = progressBar.addChildBar(options: SingleBarOptions(
             name: outputZip.getFilePath(),
             total: inputToOutputZipEntries.reduce(0) { $0 + $1.1.getSize() },
-            progressFormatter: FsUtil.sizeReadable
+            progressFormatter: { FsUtil.sizeReadable(Int64($0)) }
         ))
         defer { childBar.delete() }
 
@@ -305,9 +305,9 @@ public final class CandidateWriter: Module {
             let logLines = movedInputToOutputZipEntries.map { input, output -> String in
                 if input.getFilePath() == output.getFilePath() {
                     let rewrite = input.getExtractedFilePath() == output.getExtractedFilePath() ? "(rewriting)" : ""
-                    return "  '\(input.getExtractedFilePath())' (\(FsUtil.sizeReadable(input.getSize()))) → '\(output.getExtractedFilePath())' \(rewrite)"
+                    return "  '\(input.getExtractedFilePath())' (\(FsUtil.sizeReadable(Int64(input.getSize())))) → '\(output.getExtractedFilePath())' \(rewrite)"
                 }
-                return "  '\(input.toString())' (\(FsUtil.sizeReadable(input.getSize()))) → '\(output.getExtractedFilePath())'"
+                return "  '\(input.toString())' (\(FsUtil.sizeReadable(Int64(input.getSize())))) → '\(output.getExtractedFilePath())'"
             }
             prefixedLogger.info(
                 "\(dat.getName()): \(candidate.getName()): creating zip archive '\(outputZip.getFilePath())' with the entr\(movedInputToOutputZipEntries.count == 1 ? "y" : "ies"):\n\(logLines.joined(separator: "\n"))"
@@ -350,7 +350,7 @@ public final class CandidateWriter: Module {
         }
         guard !inputToOutputEntries.isEmpty else { return }
 
-        let totalBytes = inputToOutputEntries.reduce(0) { $0 + $1.1.getSize() }
+        let totalBytes = inputToOutputEntries.reduce(Int64(0)) { $0 + Int64($1.1.getSize()) }
         let hasArchiveInput = inputToOutputEntries.contains { $0.0 is ArchiveFile }
         prefixedLogger.trace(
             "\(dat.getName()): \(candidate.getName()): \(options.shouldMove() ? "moving" : "copying") \(FsUtil.sizeReadable(totalBytes)) of \(IntlUtil.toLocaleString(inputToOutputEntries.count)) \(hasArchiveInput ? "archive" : "raw") file\(inputToOutputEntries.count == 1 ? "" : "s")"
@@ -406,7 +406,7 @@ public final class CandidateWriter: Module {
         let childBar = progressBar.addChildBar(options: SingleBarOptions(
             name: outputFilePath,
             total: outputRomFile.getSize() > 0 ? outputRomFile.getSize() : inputRomFile.getSize(),
-            progressFormatter: FsUtil.sizeReadable
+            progressFormatter: { FsUtil.sizeReadable(Int64($0)) }
         ))
         defer { childBar.delete() }
 
@@ -524,7 +524,7 @@ public final class CandidateWriter: Module {
             }
 
             prefixedLogger.info(
-                "\(dat.getName()): \(candidate.getName()): moving file '\(inputRomFile.toString())' (\(FsUtil.sizeReadable(inputRomFile.getSize()))) → '\(outputFilePath)'"
+                "\(dat.getName()): \(candidate.getName()): moving file '\(inputRomFile.toString())' (\(FsUtil.sizeReadable(Int64(inputRomFile.getSize())))) → '\(outputFilePath)'"
             )
 
             do {
@@ -532,7 +532,7 @@ public final class CandidateWriter: Module {
                 let moveResult = try await FsUtil.mv(
                     oldPath: inputRomFile.getFilePath(),
                     newPath: outputFilePath,
-                    callback: { progressBar.setCompleted($0) }
+                    callback: { progress, _ in progressBar.setCompleted(progress) }
                 )
                 return (moveResult, outputFilePath)
             } catch {
@@ -556,13 +556,13 @@ public final class CandidateWriter: Module {
     ) async throws -> MoveResult? {
         let action = inputRomFile is ArchiveEntryProtocol ? "extracting" : "copying"
         prefixedLogger.info(
-            "\(dat.getName()): \(candidate.getName()): \(action) file '\(inputRomFile.toString())' (\(FsUtil.sizeReadable(inputRomFile.getSize()))) → '\(outputFilePath)'"
+            "\(dat.getName()): \(candidate.getName()): \(action) file '\(inputRomFile.toString())' (\(FsUtil.sizeReadable(Int64(inputRomFile.getSize())))) → '\(outputFilePath)'"
         )
 
         do {
             try await Self.ensureOutputDirExists(outputFilePath: outputFilePath)
             let tempRawFile = try await FsUtil.mktemp(prefix: outputFilePath)
-            try await extractInputToFile(inputRomFile, tempRawFile) { progressBar.setCompleted($0) }
+            try await extractInputToFile(inputRomFile, tempRawFile) { progress, _ in progressBar.setCompleted(progress) }
             _ = try await FsUtil.mv(oldPath: tempRawFile, newPath: outputFilePath)
             return .copied
         } catch {

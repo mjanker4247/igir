@@ -149,12 +149,13 @@ public final class CandidatePatchGenerator: Module {
             }
             let extractedFileName = patchedRomName + extensionSuffix
 
-            if let outputEntry = outputFile as? ArchiveEntry<Zip> {
+            if let outputEntry = outputFile as? ArchiveEntry<Zip>,
+               let zipArchive = outputEntry.getArchive() as? Zip {
                 let archivePath = (outputEntry.getFilePath() as NSString).deletingLastPathComponent
                 let newArchivePath = (archivePath as NSString)
                     .appendingPathComponent(patchedRomName + outputEntry.getArchive().getExtension())
                 outputFile = outputEntry.withProps(ArchiveEntryProps(
-                    archive: outputEntry.getArchive().withFilePath(newArchivePath),
+                    archive: zipArchive.withFilePath(newArchivePath),
                     entryPath: unpatchedCandidate.getRomsWithFiles().count == 1
                         ? extractedFileName
                         : outputEntry.getEntryPath(),

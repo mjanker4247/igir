@@ -122,11 +122,11 @@ public final class CandidateGenerator: Module {
 
             let isRawWriting = options.shouldWrite() && !options.shouldExtractRom(rom) && !options.shouldZipRom(rom)
             let filtered = inputFiles.filter { inputFile in
-                if !isRawWriting, let entry = inputFile as? ArchiveEntry<Archive>, !(rom is Disk), !entry.canExtract() {
+                if !isRawWriting, let entry = inputFile as? any ArchiveEntryProtocol, !(rom is Disk), !entry.canExtract() {
                     prefixedLogger.trace("\(dat.getName()): \(game.getName()): \(rom.getName()): can't use archive because it can't be extracted: \(entry)")
                     return false
                 }
-                if isRawWriting, let entry = inputFile as? ArchiveEntry<Archive>, !rom.getName().trimmingCharacters(in: .whitespaces).isEmpty,
+                if isRawWriting, let entry = inputFile as? any ArchiveEntryProtocol, !rom.getName().trimmingCharacters(in: .whitespaces).isEmpty,
                    entry.getArchive().hasMeaningfulEntryPaths() {
                     if let outputPath = try? OutputFactory.getPath(options: options, dat: dat, game: game, rom: rom, inputFile: inputFile),
                        outputPath.entryPath != entry.getExtractedFilePath() {
@@ -172,7 +172,11 @@ public final class CandidateGenerator: Module {
                 dat: dat, game: subGame, gameRoms: subGameRoms,
                 romsAndInputFiles: subGameRomsAndInputFiles, indexedFiles: indexedFiles
             ) else { continue }
-            for (rom, inputFile) in archiveWithEveryRom { filesByKey[entryKey(rom)] = inputFile }
+            for (romHash, inputFile) in archiveWithEveryRom {
+                if let rom = subGameRoms.first(where: { $0.hashCode() == romHash }) {
+                    filesByKey[entryKey(rom)] = inputFile
+                }
+            }
         }
 
         var resolved: [String: File] = [:]
@@ -190,7 +194,7 @@ public final class CandidateGenerator: Module {
         guard !gameRoms.isEmpty else { return nil }
         if gameRoms.allSatisfy({ options.shouldExtractRom($0) }) { return nil }
 
-        var inputArchivesToRoms: [ObjectIdentifier: (Archive, Set<String>)] = [:]
+        var inputArchivesToRoms: [ObjectIdentifier: (any Archive, Set<String>)] = [:]
         for (rom, files) in romsAndInputFiles {
             for file in files {
                 guard let entry = file as? any ArchiveEntryProtocol else { continue }
@@ -203,12 +207,12 @@ public final class CandidateGenerator: Module {
         }
 
         let gameHashCodes = gameRoms.map { $0.hashCode() }.joined(separator: ",")
-        let archivesWithEveryRom = inputArchivesToRoms.values.compactMap { archive, roms -> Archive? in
+        let archivesWithEveryRom = inputArchivesToRoms.values.compactMap { archive, roms -> (any Archive)? in
             let romHashCodes = roms.sorted().joined(separator: ",")
             if romHashCodes == gameHashCodes { return archive }
             if archive is ChdBinCue,
                gameRoms.allSatisfy({ !options.shouldZipRom($0) && !options.shouldExtractRom($0) }),
-               Self.onlyCueFilesMissingFromChd(game: game, foundRoms: Array(roms)) {
+               Self.onlyCueFilesMissingFromChd(game: game, foundRoms: gameRoms.filter { roms.contains($0.hashCode()) }) {
                 return archive
             }
             return nil
@@ -246,8 +250,8 @@ public final class CandidateGenerator: Module {
 
         var result: [String: File] = [:]
         for (rom, inputFiles) in romsAndInputFiles {
-            let archiveEntries = inputFiles.compactMap { inputFile -> ArchiveEntry<Archive>? in
-                guard let entry = inputFile as? ArchiveEntry<Archive>,
+            let archiveEntries = inputFiles.compactMap { inputFile -> (any ArchiveEntryProtocol)? in
+                guard let entry = inputFile as? any ArchiveEntryProtocol,
                       entry.getFilePath() == archiveWithEveryRom.getFilePath(),
                       entry.getArchive() === archiveWithEveryRom else { return nil }
                 return entry
@@ -255,10 +259,10 @@ public final class CandidateGenerator: Module {
             var archiveEntry = archiveEntries.first(where: { $0.getEntryPath() == rom.getName() }) ?? archiveEntries.first
             if archiveEntry == nil, rom.getName().lowercased().hasSuffix(".cue"), archiveWithEveryRom is ChdBinCue {
                 archiveEntry = filesByPath[archiveWithEveryRom.getFilePath()]?
-                    .compactMap { $0 as? ArchiveEntry<Archive> }
+                    .compactMap { $0 as? any ArchiveEntryProtocol }
                     .first { $0.getExtractedFilePath().lowercased().hasSuffix(".cue") }
             }
-            if let archiveEntry { result[rom.hashCode()] = archiveEntry }
+            if let archiveEntry { result[rom.hashCode()] = archiveEntry as! File }
         }
         return result.isEmpty ? nil : result
     }
@@ -328,7 +332,7 @@ public final class CandidateGenerator: Module {
         for romWithFiles in romsWithFiles {
             let rom = romWithFiles.getRom()
             let inputFile = romWithFiles.getInputFile()
-            guard let entry = inputFile as? ArchiveEntry<Archive> else { return "input file isn't from an archive" }
+            guard let entry = inputFile as? any ArchiveEntryProtocol else { return "input file isn't from an archive" }
 
             if inputFile.getFileHeader() != nil &&
                 ((inputFile.getCrc32WithoutHeader() != nil && inputFile.getCrc32WithoutHeader() != rom.getCrc32()) ||
@@ -364,7 +368,7 @@ public final class CandidateGenerator: Module {
 
         let uniqueInputPaths = Set(romsWithFiles.map { $0.getInputFile().getFilePath() })
         guard uniqueInputPaths.count == 1 else { return "input files are coming from different archives" }
-        guard let inputEntry = romsWithFiles[0].getInputFile() as? ArchiveEntry<Archive> else { return nil }
+        guard let inputEntry = romsWithFiles[0].getInputFile() as? any ArchiveEntryProtocol else { return nil }
         let inputArchive = inputEntry.getArchive()
 
         if let zipArchive = inputArchive as? Zip,
@@ -374,7 +378,7 @@ public final class CandidateGenerator: Module {
             if options.getZipFormat() == .torrentZip && tzValidationResult != .validTorrentZip {
                 return "input zip isn't a valid TorrentZip archive (it's RVZSTD)"
             }
-            if options.getZipFormat() == .rvzstd && tzValidationResult != .validRvzstd {
+            if options.getZipFormat() == .rvzstd && tzValidationResult != .validRvZstd {
                 return "input zip isn't a valid RVZSTD archive (it's TorrentZip)"
             }
         }
@@ -388,7 +392,7 @@ public final class CandidateGenerator: Module {
         var results: [ROMWithFiles] = []
         for romWithFiles in foundRomsWithFiles {
             if preventionReason != nil && !(romWithFiles.getRom() is Disk) {
-                if let entry = romWithFiles.getInputFile() as? ArchiveEntry<Archive>,
+                if let entry = romWithFiles.getInputFile() as? any ArchiveEntryProtocol,
                    options.shouldWrite(), !options.shouldExtractRom(romWithFiles.getRom()), !options.shouldZipRom(romWithFiles.getRom()) {
                     prefixedLogger.trace("\(dat.getName()): \(game.getName()): \(romWithFiles.getRom().getName()): can't raw-write archive: \(preventionReason!)")
                     continue
@@ -396,13 +400,14 @@ public final class CandidateGenerator: Module {
                 results.append(romWithFiles)
                 continue
             }
-            guard let oldInputFile = romWithFiles.getInputFile() as? ArchiveEntry<Archive> else {
+            guard let entry = romWithFiles.getInputFile() as? any ArchiveEntryProtocol,
+                  let oldInputFile = entry as? File else {
                 results.append(romWithFiles)
                 continue
             }
             do {
-                let size = try await FsUtil.size(oldInputFile.getFilePath())
-                let newInputFile = ArchiveFile(oldInputFile, fileProps: FileProps(
+                let size = Int(try await FsUtil.size(oldInputFile.getFilePath()))
+                let newInputFile = ArchiveFile(entry, fileProps: FileProps(
                     filePath: oldInputFile.getFilePath(),
                     size: size,
                     checksumBitmask: oldInputFile.getChecksumBitmask()
@@ -604,7 +609,7 @@ public final class CandidateGenerator: Module {
         }
 
         if (options.shouldZipRom(rom) && !(inputFile is ArchiveFile)) ||
-            (!options.shouldWrite() && inputFile is ArchiveEntryProtocol && (inputFile as? ArchiveEntryProtocol)?.getArchive() is Zip) {
+            (!options.shouldWrite() && inputFile is any ArchiveEntryProtocol && (inputFile as? any ArchiveEntryProtocol)?.getArchive() is Zip) {
             return try await ArchiveEntry.entryOf(ArchiveEntryProps(
                 archive: Zip(outputFilePath),
                 entryPath: outputPathParsed.entryPath,
@@ -636,9 +641,9 @@ public final class CandidateGenerator: Module {
                 let categories: [String?] = game.getCategories().isEmpty ? [nil] : game.getCategories().map { Optional($0) }
                 return categories.map { category in
                     game.withProps(GameProps(
+                        categories: category == nil ? [] : [category!],
                         region: region,
-                        language: language,
-                        categories: category == nil ? [] : [category!]
+                        language: language
                     ))
                 }
             }

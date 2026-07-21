@@ -58,4 +58,3 @@ public final class Disk: ROM, @unchecked Sendable {
         try super.init(from: decoder)
     }
 }
-

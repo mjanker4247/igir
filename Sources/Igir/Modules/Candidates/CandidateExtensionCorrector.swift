@@ -90,8 +90,8 @@ public final class CandidateExtensionCorrector: Module {
                         roms: correctedRoms.map { $0.getRom() }
                     ))
 
-                    let correctedOutputPaths = correctedRoms.map { romWithFiles in
-                        let correctedOutputPath = OutputFactory.getPath(
+                    let correctedOutputPaths = try correctedRoms.map { romWithFiles in
+                        let correctedOutputPath = try OutputFactory.getPath(
                             options: self.options,
                             dat: dat,
                             game: correctedGame,

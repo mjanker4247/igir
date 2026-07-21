@@ -92,9 +92,9 @@ public final class DatGameInferrer: Module {
 
             return Game(GameProps(
                 name: gameName,
-                description: gameName,
-                disks: roms.compactMap { $0 as? Disk },
                 roms: roms.filter { !($0 is Disk) },
+                disks: roms.compactMap { $0 as? Disk },
+                description: gameName,
                 dir2datSource: Array(Set(gameRomFiles.map { $0.getFilePath() })).sorted().joined(separator: ", ")
             ))
         }
@@ -195,7 +195,7 @@ public final class DatGameInferrer: Module {
     }
 
     private func inferBinCueFiles(_ romFiles: [File]) async throws -> [(String, [File])] {
-        let rawFiles = romFiles.filter { !($0 is ArchiveEntry) }
+        let rawFiles = romFiles.filter { !($0 is any ArchiveEntryProtocol) }
         prefixedLogger.trace(
             "inferring games from cue files from \(IntlUtil.toLocaleString(rawFiles.count)) non-archive\(rawFiles.count == 1 ? "" : "s")"
         )
@@ -219,7 +219,7 @@ public final class DatGameInferrer: Module {
     }
 
     private func inferGdiFiles(_ romFiles: [File]) async throws -> [(String, [File])] {
-        let rawFiles = romFiles.filter { !($0 is ArchiveEntry) }
+        let rawFiles = romFiles.filter { !($0 is any ArchiveEntryProtocol) }
         prefixedLogger.trace(
             "inferring games from gdi files from \(IntlUtil.toLocaleString(rawFiles.count)) non-archive\(rawFiles.count == 1 ? "" : "s")"
         )
@@ -232,14 +232,14 @@ public final class DatGameInferrer: Module {
             let filePrefix = (gdiFile.getFilePath() as NSString).deletingPathExtension
             let prefixName = (filePrefix as NSString).lastPathComponent
             let gdiContents = gdiData
-                .split(whereSeparator: \.isNewline)
+                .split(whereSeparator: { $0.isNewline })
                 .filter { !$0.isEmpty }
                 .map { $0.replacingOccurrences(of: prefixName, with: "track").replacingOccurrences(of: "\"", with: "") }
                 .joined(separator: "\r\n") + "\r\n"
 
             let trackFilePaths = gdiContents
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-                .split(whereSeparator: \.isNewline)
+                .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
+                .split(whereSeparator: { $0.isNewline })
                 .dropFirst()
                 .compactMap { line -> String? in
                     let parts = line.split(separator: " ", omittingEmptySubsequences: true)
@@ -271,7 +271,7 @@ public final class DatGameInferrer: Module {
         }
 
         var results: [String: [File]] = [:]
-        for file in romFiles where !(file is ArchiveEntry) {
+        for file in romFiles where !(file is any ArchiveEntryProtocol) {
             let dirname = (file.getFilePath() as NSString).deletingLastPathComponent
             let gameName: String
             if dirname != inputPath,

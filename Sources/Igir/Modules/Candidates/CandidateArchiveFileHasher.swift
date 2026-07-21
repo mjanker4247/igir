@@ -70,16 +70,16 @@ public final class CandidateArchiveFileHasher: Module {
                             "\(dat.getName()): \(candidate.getName()): calculating checksums for: \(archiveFile)"
                         )
                         let childBar = self.progressBar.addChildBar(options: SingleBarOptions(
-                            name: archiveFile.description,
+                            name: archiveFile.toString(),
                             total: archiveFile.getSize(),
-                            progressFormatter: FsUtil.sizeReadable
+                            progressFormatter: { FsUtil.sizeReadable(Int64($0)) }
                         ))
                         defer { childBar.delete() }
 
                         let hashedArchiveFile = try await self.fileFactory.archiveFileFrom(
                             archiveFile.getArchiveEntry(),
-                            archiveFile.getChecksumBitmask()?.rawValue ?? ChecksumBitmask.crc32.rawValue
-                        ) { progress in
+                            checksumBitmask: archiveFile.getChecksumBitmask().rawValue
+                        ) { progress, _ in
                             childBar.setCompleted(progress)
                         }
                         self.progressBar.incrementCompleted(1)

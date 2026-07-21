@@ -47,7 +47,7 @@ public final class CandidateCombiner: Module {
                 var newPath = (archive.getFilePath() as NSString).deletingLastPathComponent
                 newPath = (newPath as NSString).appendingPathComponent(dat.getName() + archive.getExtension())
 
-                var newEntry = outputEntry.withFilePath(newPath)
+                guard var newEntry = outputEntry.withFilePath(newPath) as? ArchiveEntry<Zip> else { return romWithFiles }
                 if candidate.getGame().getRoms().count > 1 {
                     let entryPath = (candidate.getGame().getName() as NSString).appendingPathComponent(newEntry.getEntryPath())
                     newEntry = newEntry.withEntryPath(entryPath.replacingOccurrences(of: "\\", with: "/"))
