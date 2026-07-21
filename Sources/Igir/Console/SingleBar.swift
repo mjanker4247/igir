@@ -20,10 +20,10 @@ public struct SingleBarOptions: Sendable {
         name: String? = nil,
         showProgressNewline: Bool = true,
         progressBarSizeMultiplier: Double = 1,
-        progressFormatter: (@Sendable (Int) -> String)? = nil,
         completed: Int = 0,
         inProgress: Int = 0,
         total: Int = 0,
+        progressFormatter: (@Sendable (Int) -> String)? = nil,
         finishedMessage: String? = nil
     ) {
         self.displayDelay = displayDelay

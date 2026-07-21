@@ -9,19 +9,19 @@ public final class CandidatePostProcessor: Module {
         super.init(progressBar: progressBar, loggerPrefix: String(describing: CandidatePostProcessor.self))
     }
 
-    public func process(dat: any DAT, candidates: [WriteCandidate]) async -> [WriteCandidate] {
+    public func process(dat: any DAT, candidates: [WriteCandidate]) async throws -> [WriteCandidate] {
         guard !candidates.isEmpty else {
             prefixedLogger.trace("\(dat.getName()): no candidates to post-process")
             return candidates
         }
 
         prefixedLogger.trace("\(dat.getName()): processing candidates")
-        await progressBar.setSymbol(.candidateGenerating)
-        await progressBar.resetProgress(candidates.count)
+        progressBar.setSymbol(ProgressBarSymbol.candidateGenerating)
+        progressBar.resetProgress(candidates.count)
 
         let outputFileBasenames = candidates.flatMap { candidate in
             candidate.getRomsWithFiles().map { romWithFiles in
-                let outputPathParsed = OutputFactory.getPath(
+                let outputPathParsed = try! OutputFactory.getPath(
                     options: options,
                     dat: dat,
                     game: candidate.getGame(),
@@ -61,7 +61,7 @@ public final class CandidatePostProcessor: Module {
         outputFileBasenames: [String]
     ) -> [ROMWithFiles] {
         romsWithFiles.map { romWithFiles in
-            let newOutputPath = OutputFactory.getPath(
+            let newOutputPath = try! OutputFactory.getPath(
                 options: options,
                 dat: dat,
                 game: candidate.getGame(),

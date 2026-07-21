@@ -53,6 +53,9 @@ extension Archive {
 public protocol ArchiveEntryProtocol: AnyObject {
     func getArchive() -> any Archive
     func getEntryPath() -> String
+    func getFilePath() -> String
+    func getExtractedFilePath() -> String
+    func getCrc32() -> String?
     func canExtract() -> Bool
 }
 

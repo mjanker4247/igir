@@ -130,6 +130,10 @@ public final class ArchiveEntry<A: Archive>: File, ArchiveEntryProtocol, @unchec
         return ArchiveEntry(ArchiveEntryProps(archive: archive, entryPath: entryPath))
     }
 
+    public func withProps(_ props: ArchiveEntryProps<A>) -> ArchiveEntry<A> {
+        ArchiveEntry(props)
+    }
+
     public override func toString() -> String {
         if let src = getSymlinkSource() {
             return "\(getFilePath())|\(getExtractedFilePath()) -> \(src)|\(getExtractedFilePath())"

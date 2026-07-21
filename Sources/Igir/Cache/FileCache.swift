@@ -190,8 +190,8 @@ public final class FileCache: @unchecked Sendable {
         _ file: File,
         valueType: ValueType,
         currentVersion: Int,
-        runnable: () async throws -> String?,
-        fromName: (String) -> T?
+        runnable: @escaping () async throws -> String?,
+        fromName: @escaping (String) -> T?
     ) async throws -> T? {
         if file.getSize() == 0 { return nil }
 

@@ -17,8 +17,8 @@ public final class CandidateValidator: Module {
         }
 
         prefixedLogger.trace("\(dat.getName()): validating candidates")
-        await progressBar.setSymbol(.candidateValidating)
-        await progressBar.resetProgress(candidates.count)
+        progressBar.setSymbol(ProgressBarSymbol.candidateValidating)
+        progressBar.resetProgress(candidates.count)
 
         let conflicted = validateUniqueOutputPaths(dat: dat, candidates: candidates)
         if !conflicted.isEmpty { return conflicted }
@@ -38,7 +38,7 @@ public final class CandidateValidator: Module {
 
         return outputPathsToCandidates.compactMap { outputPath, pathCandidates -> [WriteCandidate]? in
             let uniqueCandidates = pathCandidates
-                .uniqued(by: \.getGame)
+                .uniqued(by: { $0.getGame().hashCode() })
                 .sorted { $0.getName().localizedCompare($1.getName()) == .orderedAscending }
 
             guard uniqueCandidates.count > 1 else { return nil }
@@ -46,7 +46,7 @@ public final class CandidateValidator: Module {
             let uniqueInputFiles = uniqueCandidates
                 .flatMap { $0.getRomsWithFiles() }
                 .map { $0.getInputFile() }
-                .uniqued(by: \.description)
+                .uniqued(by: { $0.description })
 
             guard uniqueInputFiles.count > 1 else { return nil }
 
@@ -63,6 +63,11 @@ public final class CandidateValidator: Module {
 }
 
 private extension Array {
+    func uniqued<T: Hashable>(by selector: (Element) -> T) -> [Element] {
+        var seen = Set<T>()
+        return filter { seen.insert(selector($0)).inserted }
+    }
+
     func uniqued<T: Hashable>(by keyPath: KeyPath<Element, T>) -> [Element] {
         var seen = Set<T>()
         return filter { seen.insert($0[keyPath: keyPath]).inserted }

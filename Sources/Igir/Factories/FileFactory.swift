@@ -105,6 +105,32 @@ public final class FileFactory: @unchecked Sendable {
         ))
     }
 
+    public func archiveFileFrom(
+        _ archiveEntry: any ArchiveEntryProtocol,
+        checksumBitmask: Int,
+        callback: FileChecksums.ReadCallback? = nil
+    ) async throws -> ArchiveFile {
+        let file = try await fileFrom(archiveEntry.getArchive().getFilePath(), checksumBitmask: checksumBitmask, callback: callback)
+        return ArchiveFile(archiveEntry, fileProps: FileProps(
+            filePath: file.getFilePath(),
+            size: file.getSize(),
+            checksumBitmask: file.getChecksumBitmask(),
+            crc32: file.getCrc32(),
+            crc32WithoutHeader: file.getCrc32WithoutHeader(),
+            md5: file.getMd5(),
+            md5WithoutHeader: file.getMd5WithoutHeader(),
+            sha1: file.getSha1(),
+            sha1WithoutHeader: file.getSha1WithoutHeader(),
+            sha256: file.getSha256(),
+            sha256WithoutHeader: file.getSha256WithoutHeader(),
+            symlinkSource: file.getSymlinkSource(),
+            fileHeader: file.getFileHeader(),
+            paddings: file.getPaddings(),
+            patch: file.getPatch(),
+            canBeCandidateInput: file.getCanBeCandidateInput()
+        ))
+    }
+
     public func entriesFromArchive<A: Archive>(
         _ archive: A,
         checksumBitmask: Int,

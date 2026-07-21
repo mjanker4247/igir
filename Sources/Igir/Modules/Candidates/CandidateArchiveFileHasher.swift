@@ -62,7 +62,7 @@ public final class CandidateArchiveFileHasher: Module {
                     let uniqueInputArchiveFiles = candidate.getRomsWithFiles()
                         .filter { self.romWithFilesNeedsProcessing($0) }
                         .compactMap { $0.getInputFile() as? ArchiveFile }
-                        .uniqued(by: \.getFilePath)
+                        .uniqued(by: { $0.getFilePath() })
 
                     let hashedArchiveFiles = try await self.mappableSemaphore.map(uniqueInputArchiveFiles) { archiveFile in
                         self.progressBar.incrementInProgress(1)
@@ -77,7 +77,7 @@ public final class CandidateArchiveFileHasher: Module {
                         defer { childBar.delete() }
 
                         let hashedArchiveFile = try await self.fileFactory.archiveFileFrom(
-                            archiveFile.getArchiveEntry() as! ArchiveEntry<Archive>,
+                            archiveFile.getArchiveEntry(),
                             archiveFile.getChecksumBitmask()?.rawValue ?? ChecksumBitmask.crc32.rawValue
                         ) { progress in
                             childBar.setCompleted(progress)
@@ -128,6 +128,11 @@ public final class CandidateArchiveFileHasher: Module {
 }
 
 private extension Array {
+    func uniqued<T: Hashable>(by selector: (Element) -> T) -> [Element] {
+        var seen = Set<T>()
+        return filter { seen.insert(selector($0)).inserted }
+    }
+
     func uniqued<T: Hashable>(by keyPath: KeyPath<Element, T>) -> [Element] {
         var seen = Set<T>()
         return filter { seen.insert($0[keyPath: keyPath]).inserted }

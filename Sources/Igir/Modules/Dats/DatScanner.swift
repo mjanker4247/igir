@@ -187,8 +187,7 @@ public final class DatScanner: Scanner {
                 throw IgirException("exit code \(process.terminationStatus)")
             }
             let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            let fileContents = String(data: data, encoding: .utf8) ?? ""
-            return try await parseDatContents(datFile: mameExecutable, fileContents: fileContents)
+            return try await parseDatContents(datFile: mameExecutable, fileContents: data)
         } catch {
             prefixedLogger.trace("\(mameExecutable.toString()): failed to get ListXML from MAME executable: \(error)")
             return nil
@@ -210,7 +209,7 @@ public final class DatScanner: Scanner {
 
         if let xmlDat = parseXmlDat(datFile, fileContents: stringContents) { return xmlDat }
         if let cmproDat = parseCmproDat(datFile, fileContents: stringContents) { return cmproDat }
-        if let smdbParsed = try await parseSourceMaterialDatabase(datFile, fileContents: stringContents) { return smdbParsed }
+        if let smdbParsed = try await parseSourceMaterialDatabase(datFile: datFile, fileContents: stringContents) { return smdbParsed }
 
         prefixedLogger.trace("\(datFile.toString()): failed to parse DAT file")
         return nil

@@ -17,8 +17,8 @@ public final class CandidateCombiner: Module {
         }
 
         prefixedLogger.trace("\(dat.getName()): generating consolidated candidate")
-        await progressBar.setSymbol(.candidateCombining)
-        await progressBar.resetProgress(candidates.count)
+        progressBar.setSymbol(ProgressBarSymbol.candidateCombining)
+        progressBar.resetProgress(candidates.count)
 
         let game = Self.buildGame(dat: dat, candidates: candidates)
         return [Self.buildCombinedCandidate(dat: dat, game: game, candidates: candidates)]
@@ -41,7 +41,7 @@ public final class CandidateCombiner: Module {
         let romsWithFiles = candidates.flatMap { candidate in
             candidate.getRomsWithFiles().map { romWithFiles -> ROMWithFiles in
                 let outputFile = romWithFiles.getOutputFile()
-                guard let outputEntry = outputFile as? ArchiveEntry else { return romWithFiles }
+                guard let outputEntry = outputFile as? ArchiveEntry<Zip> else { return romWithFiles }
 
                 let archive = outputEntry.getArchive()
                 var newPath = (archive.getFilePath() as NSString).deletingLastPathComponent

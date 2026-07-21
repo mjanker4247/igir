@@ -19,7 +19,12 @@ public final class IOFile: @unchecked Sendable {
         let finalMode = mode.hasPrefix("a") ? "r+" : mode
         let handle = FileHandle(forUpdatingAtPath: pathLike) ?? FileHandle(forReadingAtPath: pathLike)
         guard let handle else { throw IgirException("cannot open file: \(pathLike)") }
-        let size = expectedSize ?? (try await FsUtil.size(pathLike))
+        let size: Int
+        if let expectedSize {
+            size = expectedSize
+        } else {
+            size = Int(await FsUtil.size(pathLike))
+        }
         return IOFile(pathLike: pathLike, fileHandle: handle, fileMode: finalMode, size: size)
     }
 

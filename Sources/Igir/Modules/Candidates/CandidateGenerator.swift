@@ -548,7 +548,7 @@ public final class CandidateGenerator: Module {
 
     private func findArchiveUnusedEntryPaths(
         archive: any Archive, inputFiles: [File], indexedFiles: IndexedFiles
-    ) -> [ArchiveEntry<Archive>] {
+    ) -> [any ArchiveEntryProtocol] {
         if options.shouldExtract() || options.getAllowExcessSets() { return [] }
 
         let usedEntryPaths = Set(
@@ -561,7 +561,7 @@ public final class CandidateGenerator: Module {
         )
 
         return (indexedFiles.getFilesByFilePath()[archive.getFilePath()] ?? []).compactMap { file in
-            guard let entry = file as? ArchiveEntry<Archive> else { return nil }
+            guard let entry = file as? any ArchiveEntryProtocol else { return nil }
             if entry.getArchive() !== archive { return nil }
             if archive is ChdBinCue, entry.getExtractedFilePath().lowercased().hasSuffix(".cue") {
                 return nil

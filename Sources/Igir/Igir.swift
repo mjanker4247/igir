@@ -436,7 +436,7 @@ public final class Igir {
             options: options, progressBar: progressBar, fileFactory: fileFactory, mappableSemaphore: readerSemaphore
         ).hash(dat: dat, candidates: candidates)
 
-        candidates = await CandidatePostProcessor(options: options, progressBar: progressBar)
+        candidates = try await CandidatePostProcessor(options: options, progressBar: progressBar)
             .process(dat: dat, candidates: candidates)
 
         let invalid = await CandidateValidator(options: options, progressBar: progressBar)

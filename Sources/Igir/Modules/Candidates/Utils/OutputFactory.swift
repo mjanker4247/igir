@@ -55,7 +55,7 @@ public enum OutputFactory {
     ) throws -> OutputPath {
         if !options.shouldWrite() && !options.shouldDir2Dat() && !options.shouldFixdat() {
             let filePath = inputFile.getFilePath()
-            let entryPath = (inputFile as? ArchiveEntry<Archive>)?.getEntryPath() ?? ""
+            let entryPath = (inputFile as? any ArchiveEntryProtocol)?.getEntryPath() ?? ""
             return OutputPath(base: "", dir: filePath, ext: "", name: (filePath as NSString).lastPathComponent, root: "", entryPath: entryPath)
         }
 
@@ -214,12 +214,6 @@ public enum OutputFactory {
         let data: Data
         if let filePath {
             data = (try? Data(contentsOf: URL(fileURLWithPath: filePath))) ?? Data()
-        } else if let bundled = Bundle.module.url(
-            forResource: "ConsoleTokens",
-            withExtension: "json",
-            subdirectory: "Modules/Candidates/Utils"
-        ) {
-            data = (try? Data(contentsOf: bundled)) ?? Data()
         } else {
             let fallback = URL(fileURLWithPath: #filePath)
                 .deletingLastPathComponent()
@@ -408,7 +402,7 @@ public enum OutputFactory {
         }
 
         let romBasename = getRomBasename(rom: rom, inputFile: inputFile)
-        if !(inputFile is ArchiveEntry<Archive> || inputFile is ArchiveFile) || options.shouldExtract() || rom is Disk {
+        if !(inputFile is any ArchiveEntryProtocol || inputFile is ArchiveFile) || options.shouldExtract() || rom is Disk {
             return romBasename
         }
 
@@ -420,7 +414,7 @@ public enum OutputFactory {
             oldExt = String(filePath[range])
         } else if let archiveFile = inputFile as? ArchiveFile {
             oldExt = archiveFile.getArchive().getExtension()
-        } else if let entry = inputFile as? ArchiveEntry<Archive> {
+        } else if let entry = inputFile as? any ArchiveEntryProtocol {
             oldExt = entry.getArchive().getExtension()
         } else {
             oldExt = ""

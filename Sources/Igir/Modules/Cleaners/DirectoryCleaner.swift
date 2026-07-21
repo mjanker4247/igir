@@ -288,7 +288,7 @@ private extension Array {
         var chunks: [[Element]] = []
         var index = 0
         while index < count {
-            chunks.append(Array(self[index..<min(index + size, count)]))
+            chunks.append(Array(self[index..<Swift.min(index + size, count)]))
             index += size
         }
         return chunks

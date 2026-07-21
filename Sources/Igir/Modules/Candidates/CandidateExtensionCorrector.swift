@@ -196,7 +196,7 @@ public final class CandidateExtensionCorrector: Module {
             return baseName + newExtension
         }
 
-        if !(inputFile is ArchiveEntry) {
+        if !(inputFile is any ArchiveEntryProtocol) {
             let dotSplit = correctedRom.getName().split(separator: ".")
             if let archiveIndex = dotSplit.indices.first(where: { idx in
                 FileFactory.isExtensionArchive(dotSplit.prefix(idx + 1).joined(separator: "."))
@@ -213,6 +213,11 @@ public final class CandidateExtensionCorrector: Module {
 }
 
 private extension Array {
+    func uniqued<T: Hashable>(by selector: (Element) -> T) -> [Element] {
+        var seen = Set<T>()
+        return filter { seen.insert(selector($0)).inserted }
+    }
+
     func uniqued<T: Hashable>(by keyPath: KeyPath<Element, T>) -> [Element] {
         var seen = Set<T>()
         return filter { seen.insert($0[keyPath: keyPath]).inserted }

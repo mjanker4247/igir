@@ -109,7 +109,9 @@ open class File: @unchecked Sendable {
         var finalSymlink = props.symlinkSource
 
         if await FsUtil.exists(props.filePath) {
-            finalSize = finalSize ?? Int(try await FsUtil.size(props.filePath))
+            if finalSize == nil {
+                finalSize = Int(await FsUtil.size(props.filePath))
+            }
             let needsHash = (!finalCrc.isNilOrEmpty == false && checksumBitmask.contains(.crc32)) ||
                 (finalMd5 == nil && checksumBitmask.contains(.md5)) ||
                 (finalSha1 == nil && checksumBitmask.contains(.sha1)) ||

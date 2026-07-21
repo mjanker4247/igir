@@ -17,8 +17,8 @@ public final class CandidateMergeSplitValidator: Module {
         }
 
         prefixedLogger.trace("\(dat.getName()): validating merged & split ROM sets")
-        await progressBar.setSymbol(.candidateValidating)
-        await progressBar.resetProgress(candidates.count)
+        progressBar.setSymbol(ProgressBarSymbol.candidateValidating)
+        progressBar.resetProgress(candidates.count)
 
         let datGamesIndexed = Dictionary(uniqueKeysWithValues: dat.getGames().map { ($0.getName(), $0) })
         let candidatesIndexed = Dictionary(
@@ -30,7 +30,7 @@ public final class CandidateMergeSplitValidator: Module {
         let missingGames = candidates
             .filter { !$0.getRomsWithFiles().isEmpty }
             .map { $0.getGame() }
-            .uniqued(by: \.hashCode)
+            .uniqued(by: { $0.hashCode() })
             .flatMap { game -> [String] in
                 var missingDependencies: [String] = []
 
@@ -65,6 +65,11 @@ public final class CandidateMergeSplitValidator: Module {
 }
 
 private extension Array {
+    func uniqued<T: Hashable>(by selector: (Element) -> T) -> [Element] {
+        var seen = Set<T>()
+        return filter { seen.insert(selector($0)).inserted }
+    }
+
     func uniqued<T: Hashable>(by keyPath: KeyPath<Element, T>) -> [Element] {
         var seen = Set<T>()
         return filter { seen.insert($0[keyPath: keyPath]).inserted }

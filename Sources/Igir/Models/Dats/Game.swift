@@ -45,7 +45,45 @@ public struct GameProps: Sendable {
     public var region: String?
     public var language: String?
 
-    public init() {}
+    public init(
+        name: String? = nil,
+        isBios: String? = nil,
+        cloneOf: String? = nil,
+        romOf: String? = nil,
+        release: [Release]? = nil,
+        roms: [ROM]? = nil,
+        disks: [Disk]? = nil,
+        categories: [String]? = nil,
+        description: String? = nil,
+        id: String? = nil,
+        cloneOfId: String? = nil,
+        isDevice: String? = nil,
+        manufacturer: String? = nil,
+        deviceRef: [DeviceRef]? = nil,
+        genre: String? = nil,
+        dir2datSource: String? = nil,
+        region: String? = nil,
+        language: String? = nil
+    ) {
+        self.name = name
+        self.isBios = isBios
+        self.cloneOf = cloneOf
+        self.romOf = romOf
+        self.release = release
+        self.roms = roms
+        self.disks = disks
+        self.categories = categories
+        self.description = description
+        self.id = id
+        self.cloneOfId = cloneOfId
+        self.isDevice = isDevice
+        self.manufacturer = manufacturer
+        self.deviceRef = deviceRef
+        self.genre = genre
+        self.dir2datSource = dir2datSource
+        self.region = region
+        self.language = language
+    }
 }
 
 /// A logical game containing ROMs and region releases.

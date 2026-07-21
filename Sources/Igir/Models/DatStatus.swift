@@ -131,7 +131,7 @@ public final class DATStatus: @unchecked Sendable {
                 isPatched: foundC?.isPatched() ?? false, isBios: game.getIsBios(), isRetail: game.isRetail(),
                 isUnlicensed: game.isUnlicensed(), isDebug: game.isDebug(), isDemo: game.isDemo(),
                 isBeta: game.isBeta(), isSample: game.isSample(), isPrototype: game.isPrototype(),
-                isProgram: game.isProgram(), isAftermarket: game.isAftermarket(), isHomebrew: game.isHomebrew(),
+                isTest: game.isProgram(), isAftermarket: game.isAftermarket(), isHomebrew: game.isHomebrew(),
                 isBad: game.isBad()
             )
         }
