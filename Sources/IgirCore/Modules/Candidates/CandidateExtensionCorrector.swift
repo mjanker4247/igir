@@ -50,7 +50,7 @@ public final class CandidateExtensionCorrector: Module {
         if romWithFiles.getRom().getName().trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
 
         let inputFile = romWithFiles.getInputFile()
-        if let entry = inputFile as? ArchiveEntry<Chd> {
+        if inputFile is ArchiveEntry<Chd> {
             return false
         }
 
@@ -135,7 +135,8 @@ public final class CandidateExtensionCorrector: Module {
 
         guard romNeedsCorrecting(romWithFiles) else { return correctedRom }
 
-        try await readerSemaphore.runExclusive {
+        let initialRom = correctedRom
+        return try await readerSemaphore.runExclusive {
             progressBar.incrementInProgress(1)
             prefixedLogger.trace(
                 "\(dat.getName()): \(candidate.getName()): determining correct ROM extension for: \(romWithFiles.getInputFile())"
@@ -143,13 +144,14 @@ public final class CandidateExtensionCorrector: Module {
             let childBar = progressBar.addChildBar(options: SingleBarOptions(name: romWithFiles.getInputFile().toString()))
             defer { childBar.delete() }
 
+            var result = initialRom
             if let correctedRomName = try await correctFromFileSignature(
                 dat: dat,
-                correctedRom: correctedRom,
+                correctedRom: result,
                 inputFile: romWithFiles.getInputFile()
             ) {
-                if correctedRomName != correctedRom.getName() {
-                    correctedRom = correctedRom.withName(correctedRomName)
+                if correctedRomName != result.getName() {
+                    result = result.withName(correctedRomName)
                     prefixedLogger.trace(
                         "\(dat.getName()): \(candidate.getName()): found correct ROM extension: \((correctedRomName as NSString).lastPathComponent)"
                     )
@@ -159,9 +161,8 @@ public final class CandidateExtensionCorrector: Module {
             }
 
             progressBar.incrementCompleted(1)
+            return result
         }
-
-        return correctedRom
     }
 
     private func correctFromFileSignature(dat: any DAT, correctedRom: ROM, inputFile: File) async throws -> String? {

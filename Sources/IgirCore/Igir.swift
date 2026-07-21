@@ -78,10 +78,7 @@ public final class Igir {
             datProcessProgressBar.delete()
         }
 
-        var candidateWriterResults = CandidateWriterResults(wrote: [], moved: [])
-        var filesToExcludeFromCleaning: [File] = []
-        var romOutputDirs: [String] = []
-        var datsStatuses: [DATStatus] = []
+        let datResults = DatProcessResults()
 
         logger.trace("processing \(IntlUtil.toLocaleString(dats.count)) DAT\(dats.count == 1 ? "" : "s")")
 
@@ -104,12 +101,13 @@ public final class Igir {
                 patches: patches
             )
 
+            var localExclude: [File] = []
             for candidate in candidates {
                 for rwf in candidate.getRomsWithFiles() where !rwf.getInputFile().getCanBeCandidateInput() {
-                    filesToExcludeFromCleaning.append(rwf.getOutputFile())
+                    localExclude.append(rwf.getOutputFile())
                 }
             }
-            romOutputDirs.append(contentsOf: self.getCandidateOutputDirs(dat: processedDat, candidates: candidates))
+            let localOutputDirs = self.getCandidateOutputDirs(dat: processedDat, candidates: candidates)
 
             let writerResults = try await CandidateWriter(
                 options: self.options,
@@ -118,30 +116,34 @@ public final class Igir {
                 writerSemaphore: writerSemaphore,
                 moveMutex: moveMutex
             ).write(dat: processedDat, candidates: candidates)
-            candidateWriterResults.moved.append(contentsOf: writerResults.moved)
-            candidateWriterResults.wrote.append(contentsOf: writerResults.wrote)
 
             let playlistPaths = try await PlaylistCreator(options: self.options, progressBar: progressBar)
                 .write(dat: processedDat, candidates: candidates)
             for filePath in playlistPaths {
-                filesToExcludeFromCleaning.append(try await File.fileOf(FileProps(filePath: filePath)))
+                localExclude.append(try await File.fileOf(FileProps(filePath: filePath)))
             }
 
             let dir2DatPath = try await Dir2DatCreator(options: self.options, progressBar: progressBar)
                 .create(dat: processedDat, candidates: candidates)
             if let dir2DatPath {
-                filesToExcludeFromCleaning.append(try await File.fileOf(FileProps(filePath: dir2DatPath)))
+                localExclude.append(try await File.fileOf(FileProps(filePath: dir2DatPath)))
             }
 
             let fixdatPath = try await FixdatCreator(options: self.options, progressBar: progressBar)
                 .create(originalDat: processedDat, candidates: candidates)
             if let fixdatPath {
-                filesToExcludeFromCleaning.append(try await File.fileOf(FileProps(filePath: fixdatPath)))
+                localExclude.append(try await File.fileOf(FileProps(filePath: fixdatPath)))
             }
 
             let datStatus = StatusGenerator(options: self.options, progressBar: progressBar)
                 .generate(dat: processedDat, candidates: candidates)
-            datsStatuses.append(datStatus)
+
+            datResults.merge(
+                excludeFiles: localExclude,
+                outputDirs: localOutputDirs,
+                writerResults: writerResults,
+                datStatus: datStatus
+            )
 
             var finishLines = [datStatus.toConsole(options: self.options)]
             if let dir2DatPath { finishLines.append("dir2dat: \(dir2DatPath)") }
@@ -159,6 +161,11 @@ public final class Igir {
             logger.trace("done processing DAT")
             datProcessProgressBar.incrementCompleted(1)
         }
+
+        let candidateWriterResults = datResults.writerResults
+        let filesToExcludeFromCleaning = datResults.filesToExclude
+        let romOutputDirs = datResults.romOutputDirs
+        let datsStatuses = datResults.datsStatuses
 
         logger.trace("done processing \(IntlUtil.toLocaleString(dats.count)) DAT\(dats.count == 1 ? "" : "s")")
         datProcessProgressBar.finishWithItems(count: dats.count, noun: "DAT", verb: "processed")
@@ -485,7 +492,7 @@ public final class Igir {
         )
 
         progressBar.setName("Deleting empty input subdirectories")
-        try await InputSubdirectoriesDeleter(options: options, progressBar: progressBar).delete(
+        _ = try await InputSubdirectoriesDeleter(options: options, progressBar: progressBar).delete(
             movedRoms: movedWriteCandidates.flatMap { $0.getRomsWithFiles().map { $0.getInputFile() } }
         )
 
@@ -535,6 +542,29 @@ public final class Igir {
 public struct CandidateWriterResults: Sendable {
     public var wrote: [WriteCandidate]
     public var moved: [WriteCandidate]
+}
+
+private final class DatProcessResults: @unchecked Sendable {
+    private let lock = NSLock()
+    private(set) var writerResults = CandidateWriterResults(wrote: [], moved: [])
+    private(set) var filesToExclude: [File] = []
+    private(set) var romOutputDirs: [String] = []
+    private(set) var datsStatuses: [DATStatus] = []
+
+    func merge(
+        excludeFiles: [File],
+        outputDirs: [String],
+        writerResults: CandidateWriterResults,
+        datStatus: DATStatus
+    ) {
+        lock.lock()
+        defer { lock.unlock() }
+        filesToExclude.append(contentsOf: excludeFiles)
+        romOutputDirs.append(contentsOf: outputDirs)
+        self.writerResults.moved.append(contentsOf: writerResults.moved)
+        self.writerResults.wrote.append(contentsOf: writerResults.wrote)
+        datsStatuses.append(datStatus)
+    }
 }
 
 public enum AsyncUtil {

@@ -18,15 +18,16 @@ public final class IgirTimer: @unchecked Sendable {
         timeoutMillis: UInt64
     ) -> IgirTimer {
         let timer = IgirTimer()
-        timersLock.lock()
-        timerInstances[ObjectIdentifier(timer)] = timer
-        timersLock.unlock()
+        withTimersLock {
+            timerInstances[ObjectIdentifier(timer)] = timer
+        }
         timer.task = Task.detached {
             try? await Task.sleep(nanoseconds: timeoutMillis * 1_000_000)
-            timersLock.lock()
-            let cancelled = timer.isCancelled
-            timerInstances.removeValue(forKey: ObjectIdentifier(timer))
-            timersLock.unlock()
+            let cancelled = withTimersLock { () -> Bool in
+                let cancelled = timer.isCancelled
+                timerInstances.removeValue(forKey: ObjectIdentifier(timer))
+                return cancelled
+            }
             guard !cancelled, !Task.isCancelled else { return }
             runnable()
         }
@@ -34,21 +35,29 @@ public final class IgirTimer: @unchecked Sendable {
     }
 
     public static func cancelAll() {
-        timersLock.lock()
-        let pending = Array(timerInstances.values)
-        timerInstances.removeAll()
+        let pending = withTimersLock { () -> [IgirTimer] in
+            let pending = Array(timerInstances.values)
+            timerInstances.removeAll()
+            return pending
+        }
         for timer in pending {
             timer.isCancelled = true
             timer.task?.cancel()
         }
-        timersLock.unlock()
     }
 
     public func cancel() {
-        Self.timersLock.lock()
-        isCancelled = true
-        task?.cancel()
-        Self.timerInstances.removeValue(forKey: ObjectIdentifier(self))
-        Self.timersLock.unlock()
+        Self.withTimersLock {
+            isCancelled = true
+            task?.cancel()
+            Self.timerInstances.removeValue(forKey: ObjectIdentifier(self))
+        }
+    }
+
+    @discardableResult
+    private static func withTimersLock<T>(_ body: () throws -> T) rethrows -> T {
+        timersLock.lock()
+        defer { timersLock.unlock() }
+        return try body()
     }
 }

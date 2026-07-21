@@ -65,7 +65,7 @@ public final class CandidateWriter: Module {
         progressBar.resetProgress(writableCandidates.count)
 
         let candidateProtocols: [any WriteCandidateProtocol] = writableCandidates
-        try await candidateSemaphore.map(candidates: candidateProtocols) { (candidate: any WriteCandidateProtocol) -> Void in
+        _ = try await candidateSemaphore.map(candidates: candidateProtocols) { (candidate: any WriteCandidateProtocol) -> Void in
             guard let writeCandidate = candidate as? WriteCandidate else { return }
             self.progressBar.incrementInProgress(1)
             self.prefixedLogger.trace(

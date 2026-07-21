@@ -270,7 +270,7 @@ public enum FsUtil {
     }
 
     public static func mkdtemp(rootDir: String) async throws -> String {
-        var rootDirProcessed = rootDir.replacingOccurrences(of: #"[/\\]+$"#, with: "", options: .regularExpression) + "/"
+        let rootDirProcessed = rootDir.replacingOccurrences(of: #"[/\\]+$"#, with: "", options: .regularExpression) + "/"
         do {
             try await mkdir(rootDirProcessed, recursive: true)
             return try FileManager.default.url(

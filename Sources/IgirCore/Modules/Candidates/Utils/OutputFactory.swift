@@ -363,7 +363,6 @@ public enum OutputFactory {
     private static func getName(options: Options, game: Game, rom: ROM, inputFile: File) -> String {
         let basename = getOutputFileBasename(options: options, game: game, rom: rom, inputFile: inputFile)
         let parsedDir = (basename as NSString).deletingLastPathComponent
-        let parsedName = (basename as NSString).lastPathComponent
         var output = (basename as NSString).deletingPathExtension
         if parsedDir != "." && !parsedDir.isEmpty {
             output = (parsedDir as NSString).appendingPathComponent((basename as NSString).deletingPathExtension)

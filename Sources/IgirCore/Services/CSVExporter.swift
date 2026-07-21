@@ -8,7 +8,7 @@ public enum CSVExporter {
         output.open()
         defer { output.close() }
 
-        var writer = try CSVWriter(stream: output)
+        let writer = try CSVWriter(stream: output)
         if let headers {
             try writer.write(row: headers)
         }

@@ -65,16 +65,18 @@ public final class FileCache: @unchecked Sendable {
     ) async throws -> File {
         let stats = try await FsUtil.stat(filePath)
         let cacheKey = getCacheKey(filePath: filePath, fileSubIdentifier: nil, valueType: .fileChecksums)
-        let bitmask = ChecksumBitmask(rawValue: checksumBitmask) ?? .crc32
+        let bitmask = ChecksumBitmask(rawValue: checksumBitmask)
+        let sendableCallback = callback.map { cb in
+            { @Sendable (progress: Int, total: Int?) in cb(progress, total) }
+        }
 
-        var computedFile: File?
         let cachedValue = try await cache.getOrCompute(cacheKey) { _ in
             let checksums = try await FileChecksums.hashFile(
                 filePath,
                 checksumBitmask: bitmask,
-                callback: callback
+                callback: sendableCallback
             )
-            computedFile = try await File.fileOf(FileProps(
+            let file = try await File.fileOf(FileProps(
                 filePath: filePath,
                 size: Int(stats.size),
                 checksumBitmask: bitmask,
@@ -86,7 +88,7 @@ public final class FileCache: @unchecked Sendable {
             return CacheValue(
                 fileSize: Int(stats.size),
                 modifiedTimeSec: stats.mtimeS,
-                value: .fileProps(computedFile!.toFileProps())
+                value: .fileProps(file.toFileProps())
             )
         } shouldRecompute: { cached in
             if shouldForceRecompute { return true }
@@ -98,7 +100,6 @@ public final class FileCache: @unchecked Sendable {
             return remaining != 0
         }
 
-        if let computedFile { return computedFile }
         guard case .fileProps(let props) = cachedValue.value else {
             throw IgirException("invalid cache entry for \(filePath)")
         }
@@ -120,20 +121,22 @@ public final class FileCache: @unchecked Sendable {
             fileSubIdentifier: String(describing: type(of: archive)),
             valueType: .archiveChecksums
         )
-        let bitmask = ChecksumBitmask(rawValue: checksumBitmask) ?? .crc32
+        let bitmask = ChecksumBitmask(rawValue: checksumBitmask)
+        let sendableCallback = callback.map { cb in
+            { @Sendable (progress: Int, total: Int?) in cb(progress, total) }
+        }
 
-        var computedEntries: [ArchiveEntry<A>]?
         let cachedValue = try await cache.getOrCompute(cacheKey) { _ in
             let rawEntries = try await archive.getArchiveEntries(
                 checksumBitmask: bitmask,
-                callback: callback,
+                callback: sendableCallback,
                 shouldForceChecksumCalculation: shouldForceChecksumCalculation
             )
-            computedEntries = rawEntries.compactMap { $0 as? ArchiveEntry<A> }
+            let entries = rawEntries.compactMap { $0 as? ArchiveEntry<A> }
             return CacheValue(
                 fileSize: Int(stats.size),
                 modifiedTimeSec: stats.mtimeS,
-                value: .archiveEntryProps(computedEntries!.map { $0.toEntryProps() })
+                value: .archiveEntryProps(entries.map { $0.toEntryProps() })
             )
         } shouldRecompute: { cached in
             if shouldForceRecompute { return true }
@@ -146,7 +149,6 @@ public final class FileCache: @unchecked Sendable {
             return remaining != 0
         }
 
-        if let computedEntries { return computedEntries }
         guard case .archiveEntryProps(let props) = cachedValue.value else {
             throw IgirException("invalid archive cache entry")
         }
@@ -232,14 +234,20 @@ public final class FileCache: @unchecked Sendable {
     ) async throws -> [ROMPadding] {
         if file.getSize() == 0 { return [] }
 
-        var cacheKeys = getChecksumCacheKeys(file: file, valueType: .romPadding)
-        if cacheKeys.isEmpty {
-            cacheKeys = [getCacheKey(filePath: file.getFilePath(), fileSubIdentifier: nil, valueType: .romPadding)]
-        }
+        let cacheKeys: [String] = {
+            var keys = getChecksumCacheKeys(file: file, valueType: .romPadding)
+            if keys.isEmpty {
+                keys = [getCacheKey(filePath: file.getFilePath(), fileSubIdentifier: nil, valueType: .romPadding)]
+            }
+            return keys
+        }()
 
         let activeChecksums = ChecksumBitmask.all.filter { file.getChecksumBitmask().contains($0) }
+        let sendableCallback = callback.map { cb in
+            { @Sendable (progress: Int, total: Int?) in cb(progress, total) }
+        }
         let cachedResults = try await cache.getOrComputeAllKeys(cacheKeys) {
-            let paddings = try await ROMPadding.paddingsFromFile(file, callback: callback)
+            let paddings = try await ROMPadding.paddingsFromFile(file, callback: sendableCallback)
             let paddingProps = paddings.map { $0.toROMPaddingProps() }
             var resultMap: [String: CacheValue] = [:]
             for (i, bitmask) in activeChecksums.enumerated() {

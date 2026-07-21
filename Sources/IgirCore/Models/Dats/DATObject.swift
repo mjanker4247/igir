@@ -18,7 +18,7 @@ public struct SoftwareListsWrapper: Codable, Sendable {
 /// XML parsing helpers for DAT files.
 public enum DATObject {
     public static func fromXmlString(_ xmlContents: String) throws -> DATObjectProps {
-        let parsed = try XMLParserService.parse(xmlContents)
+        _ = try XMLParserService.parse(xmlContents)
         // Stub: XML → DATObject decoding is not implemented yet.
         return DATObjectProps()
     }

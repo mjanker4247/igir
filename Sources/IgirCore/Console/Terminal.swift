@@ -152,11 +152,15 @@ public final class Terminal: @unchecked Sendable {
         if liveRegionPaintQueued { return }
         liveRegionPaintQueued = true
         Task { @MainActor in
-            self.lock.lock()
-            self.liveRegionPaintQueued = false
-            self.paintLocked()
-            self.lock.unlock()
+            self.flushQueuedLiveRegionPaint()
         }
+    }
+
+    private func flushQueuedLiveRegionPaint() {
+        lock.lock()
+        liveRegionPaintQueued = false
+        paintLocked()
+        lock.unlock()
     }
 
     public func clearLiveRegion() {

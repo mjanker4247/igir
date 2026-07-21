@@ -53,37 +53,32 @@ public actor KeyedMutex {
             }
         } else {
             await globalSemaphore.acquire()
-            do {
-                let uniqueKeySet = Set(uniqueKeys)
-                for key in uniqueKeys where keyMutexes[key] == nil {
-                    keyMutexes[key] = KeyMutexEntry(semaphore: AsyncSemaphore(value: 1))
-                }
+            let uniqueKeySet = Set(uniqueKeys)
+            for key in uniqueKeys where keyMutexes[key] == nil {
+                keyMutexes[key] = KeyMutexEntry(semaphore: AsyncSemaphore(value: 1))
+            }
 
-                if let maxSize, keyMutexes.count > maxSize {
-                    var keysToEvict = keyMutexes.count - maxSize
-                    for lruKey in keyMutexesLru {
-                        if keysToEvict <= 0 { break }
-                        guard !uniqueKeySet.contains(lruKey),
-                              let entry = keyMutexes[lruKey],
-                              entry.heldCount == 0,
-                              entry.pendingLocks == 0 else { continue }
-                        keyMutexes.removeValue(forKey: lruKey)
-                        keyMutexesLru.removeAll { $0 == lruKey }
-                        keysToEvict -= 1
-                    }
+            if let maxSize, keyMutexes.count > maxSize {
+                var keysToEvict = keyMutexes.count - maxSize
+                for lruKey in keyMutexesLru {
+                    if keysToEvict <= 0 { break }
+                    guard !uniqueKeySet.contains(lruKey),
+                          let entry = keyMutexes[lruKey],
+                          entry.heldCount == 0,
+                          entry.pendingLocks == 0 else { continue }
+                    keyMutexes.removeValue(forKey: lruKey)
+                    keyMutexesLru.removeAll { $0 == lruKey }
+                    keysToEvict -= 1
                 }
+            }
 
-                for key in uniqueKeys { touchLru(key) }
+            for key in uniqueKeys { touchLru(key) }
 
-                acquired = uniqueKeys.map { key in
-                    var entry = keyMutexes[key]!
-                    entry.pendingLocks += 1
-                    keyMutexes[key] = entry
-                    return (key, entry)
-                }
-            } catch {
-                await globalSemaphore.release()
-                throw error
+            acquired = uniqueKeys.map { key in
+                var entry = keyMutexes[key]!
+                entry.pendingLocks += 1
+                keyMutexes[key] = entry
+                return (key, entry)
             }
             await globalSemaphore.release()
         }

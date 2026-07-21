@@ -26,7 +26,7 @@ public final class Zip: ArchiveBase, @unchecked Sendable {
                 callback: callback
             )
             try torrentZip.finalize()
-            try await FsUtil.mv(oldPath: tempZipFile, newPath: getFilePath())
+            _ = try await FsUtil.mv(oldPath: tempZipFile, newPath: getFilePath())
         } catch {
             try? torrentZip.close()
             try? await FsUtil.rm(tempZipFile, force: true)

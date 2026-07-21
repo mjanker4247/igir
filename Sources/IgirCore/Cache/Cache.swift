@@ -193,7 +193,7 @@ public actor Cache<V: Codable & Sendable> {
                 return
             }
 
-            try await FsUtil.mv(oldPath: tempFile, newPath: filePath)
+            _ = try await FsUtil.mv(oldPath: tempFile, newPath: filePath)
         } catch {
             try? await FsUtil.rm(tempFile, force: true)
             hasChanged = true

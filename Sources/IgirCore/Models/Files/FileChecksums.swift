@@ -91,7 +91,7 @@ public struct ChecksumValues: ChecksumProps, Codable, Equatable, Sendable {
 
 /// Checksum hashing delegated to `FileChecksumsService`.
 public enum FileChecksums {
-    public typealias ReadCallback = (_ progress: Int, _ total: Int?) -> Void
+    public typealias ReadCallback = @Sendable (_ progress: Int, _ total: Int?) -> Void
 
     public static func hashData(_ data: Data, checksumBitmask: ChecksumBitmask) async throws -> ChecksumValues {
         try await FileChecksumsService.shared.hashData(data, checksumBitmask: checksumBitmask)
