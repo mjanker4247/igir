@@ -257,9 +257,9 @@ let package = Package(
         .macOS(.v13)
     ],
     products: [
+        // Keep the product surface small so Xcode only auto-creates essential schemes.
         .executable(name: "igir", targets: ["IgirCLI"]),
         .library(name: "IgirCore", targets: ["IgirCore"]),
-        .library(name: "IgirPackages", targets: ["IgirPackages"]),
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-crypto.git", from: "3.0.0"),
