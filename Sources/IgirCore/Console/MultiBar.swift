@@ -9,7 +9,7 @@ public final class MultiBar: @unchecked Sendable {
 
     private let lock = NSLock()
     private var singleBars: [SingleBar] = []
-    private var renderTimer: Timer?
+    private var renderTimer: IgirTimer?
     private var stopped = false
 
     private init() {}
@@ -102,7 +102,7 @@ public final class MultiBar: @unchecked Sendable {
 
         renderTimer?.cancel()
         if terminal.isInteractive() {
-            renderTimer = Timer.setTimeout({ [weak self] in
+            renderTimer = IgirTimer.setTimeout({ [weak self] in
                 self?.clearAndRender()
             }, timeoutMillis: max(UInt64(1000 / Self.renderMinFps), 1))
         }

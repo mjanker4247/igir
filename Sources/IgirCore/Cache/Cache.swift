@@ -18,7 +18,7 @@ public struct CacheProps: Sendable {
 public actor Cache<V: Codable & Sendable> {
     private var keyValues: [String: V] = [:]
     private var hasChanged = false
-    private var saveToFileTimeout: Timer?
+    private var saveToFileTimeout: IgirTimer?
     public let filePath: String?
     public let fileFlushMillis: UInt64?
     private var saveLocked = false
@@ -156,7 +156,7 @@ public actor Cache<V: Codable & Sendable> {
         hasChanged = true
         guard filePath != nil, fileFlushMillis != nil, saveToFileTimeout == nil else { return }
 
-        saveToFileTimeout = Timer.setTimeout({ [weak self] in
+        saveToFileTimeout = IgirTimer.setTimeout({ [weak self] in
             Task { try? await self?.save() }
         }, timeoutMillis: fileFlushMillis!)
     }

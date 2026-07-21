@@ -92,7 +92,7 @@ public final class Terminal: @unchecked Sendable {
     private var lastWriteEndedBlank = false
     private var cursorHidden = false
     private var lastPaintMs: UInt64 = 0
-    private var pendingPaint: Timer?
+    private var pendingPaint: IgirTimer?
     private var liveRegionPaintQueued = false
 
     public init(stream: TerminalOutputStream) {
@@ -187,7 +187,7 @@ public final class Terminal: @unchecked Sendable {
             return
         }
 
-        pendingPaint = Timer.setTimeout({ [weak self] in
+        pendingPaint = IgirTimer.setTimeout({ [weak self] in
             guard let self else { return }
             self.lock.lock()
             self.pendingPaint = nil

@@ -2,20 +2,20 @@ import Foundation
 import IgirCore
 import Testing
 
-@Suite("Timer.setTimeout")
+@Suite("IgirTimer.setTimeout", .serialized)
 struct TimerTests {
     @Test
     func setTimeoutResolves() async {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            _ = Timer.setTimeout({ continuation.resume() }, timeoutMillis: 100)
+            _ = IgirTimer.setTimeout({ continuation.resume() }, timeoutMillis: 100)
         }
     }
 
     @Test
     func cancelAllPreventsFiring() async {
         let box = LockedBox(false)
-        _ = Timer.setTimeout({ box.value = true }, timeoutMillis: 1000)
-        Timer.cancelAll()
+        _ = IgirTimer.setTimeout({ box.value = true }, timeoutMillis: 1000)
+        IgirTimer.cancelAll()
         try? await Task.sleep(nanoseconds: 50_000_000)
         #expect(box.value == false)
     }
@@ -23,7 +23,7 @@ struct TimerTests {
     @Test
     func cancelPreventsFiring() async {
         let box = LockedBox(false)
-        let timer = Timer.setTimeout({ box.value = true }, timeoutMillis: 1000)
+        let timer = IgirTimer.setTimeout({ box.value = true }, timeoutMillis: 1000)
         timer.cancel()
         try? await Task.sleep(nanoseconds: 50_000_000)
         #expect(box.value == false)

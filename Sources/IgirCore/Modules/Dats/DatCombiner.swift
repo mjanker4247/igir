@@ -1,3 +1,4 @@
+import Algorithms
 import Foundation
 
 /// Combine every DAT into a single DAT.
@@ -9,7 +10,7 @@ public class DatCombiner: Module {
     public func combine(_ dats: [any DAT]) -> any DAT {
         prefixedLogger.trace("combining \(dats.count) DAT\(dats.count == 1 ? "" : "s")")
 
-        let games = ArrayUtil.uniqueBy(dats.flatMap { $0.getGames() }, { $0.hashCode() })
+        let games = dats.flatMap { $0.getGames() }.uniqued(on: { $0.hashCode() })
         let isMame = dats.contains { $0.isMame() }
 
         let newDat = LogiqxDAT(LogiqxDATProps(

@@ -3,7 +3,7 @@ import IgirCore
 
 enum TestTeardown {
     static func cancelPendingWork() {
-        Timer.cancelAll()
+        IgirTimer.cancelAll()
         MultiBar.stop()
     }
 }

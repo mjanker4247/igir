@@ -1,3 +1,4 @@
+import Algorithms
 import Foundation
 
 /// Validate candidates for write-ability after all generation and filtering has happened.
@@ -37,15 +38,15 @@ public final class CandidateValidator: Module {
         }
 
         let conflictedCandidates = outputPathsToCandidates.compactMap { outputPath, pathCandidates -> [WriteCandidate]? in
-            let uniqueCandidates = ArrayUtil.uniqueBy(pathCandidates) { $0.getGame().hashCode() }
+            let uniqueCandidates = pathCandidates.uniqued(on: { $0.getGame().hashCode() })
                 .sorted { $0.getName().localizedCompare($1.getName()) == .orderedAscending }
 
             guard uniqueCandidates.count > 1 else { return nil }
 
-            let uniqueInputFiles = ArrayUtil.uniqueBy(uniqueCandidates
-                .flatMap { $0.getRomsWithFiles() }
-                .map { $0.getInputFile() }
-            ) { $0.toString() }
+            let uniqueInputFiles = uniqueCandidates
+                    .flatMap { $0.getRomsWithFiles() }
+                    .map { $0.getInputFile() }
+                    .uniqued(on: { $0.toString() })
 
             guard uniqueInputFiles.count > 1 else { return nil }
 
@@ -57,6 +58,6 @@ public final class CandidateValidator: Module {
             return uniqueCandidates
         }
         .flatMap { $0 }
-        return ArrayUtil.uniqueBy(conflictedCandidates) { $0.hashCode() }
+        return conflictedCandidates.uniqued(on: { $0.hashCode() })
     }
 }

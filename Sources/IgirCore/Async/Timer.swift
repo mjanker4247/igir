@@ -1,6 +1,8 @@
 import Foundation
 
-/// Centralized one-shot and delayed task scheduling.
+/// One-shot delayed work scheduled with Swift concurrency (`Task.sleep`).
+///
+/// Named `IgirTimer` to avoid colliding with `Foundation.Timer`.
 public final class IgirTimer: @unchecked Sendable {
     private static let timersLock = NSLock()
     private static var timerInstances = [ObjectIdentifier: IgirTimer]()
@@ -10,6 +12,7 @@ public final class IgirTimer: @unchecked Sendable {
 
     private init() {}
 
+    @discardableResult
     public static func setTimeout(
         _ runnable: @escaping @Sendable () -> Void,
         timeoutMillis: UInt64
@@ -24,17 +27,10 @@ public final class IgirTimer: @unchecked Sendable {
             let cancelled = timer.isCancelled
             timerInstances.removeValue(forKey: ObjectIdentifier(timer))
             timersLock.unlock()
-            guard !cancelled else { return }
+            guard !cancelled, !Task.isCancelled else { return }
             runnable()
         }
         return timer
-    }
-
-    public static func setInterval(
-        _ runnable: @escaping @Sendable () -> Void,
-        timeoutMillis: UInt64
-    ) -> IgirTimer {
-        setTimeout(runnable, timeoutMillis: timeoutMillis)
     }
 
     public static func cancelAll() {
@@ -56,5 +52,3 @@ public final class IgirTimer: @unchecked Sendable {
         Self.timersLock.unlock()
     }
 }
-
-public typealias Timer = IgirTimer

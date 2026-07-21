@@ -464,7 +464,7 @@ public final class Options: Codable, @unchecked Sendable {
         guard !(rom is Disk), shouldZip() else { return false }
         let exclude = getZipExclude()
         guard !exclude.isEmpty else { return true }
-        return !Micromatch.isMatch(rom.getName().replacingOccurrences(of: "^.[\\\\/]", with: "", options: .regularExpression), exclude)
+        return !GlobScanner.isMatch(rom.getName().replacingOccurrences(of: "^.[\\\\/]", with: "", options: .regularExpression), exclude)
     }
     public func shouldPlaylist() -> Bool { getCommands().contains("playlist") }
     public func shouldDir2Dat() -> Bool { getCommands().contains("dir2dat") }
@@ -568,12 +568,12 @@ public final class Options: Codable, @unchecked Sendable {
 
     public func shouldReadFileForHeader(_ filePath: String) -> Bool {
         guard let header, !header.isEmpty else { return false }
-        return Micromatch.isMatch(filePath.replacingOccurrences(of: "^.[\\\\/]", with: "", options: .regularExpression), header)
+        return GlobScanner.isMatch(filePath.replacingOccurrences(of: "^.[\\\\/]", with: "", options: .regularExpression), header)
     }
 
     public func shouldReadFileForTrimming(_ filePath: String) -> Bool {
         guard let trimmedGlob, !trimmedGlob.isEmpty else { return false }
-        return Micromatch.isMatch(filePath.replacingOccurrences(of: "^.[\\\\/]", with: "", options: .regularExpression), trimmedGlob)
+        return GlobScanner.isMatch(filePath.replacingOccurrences(of: "^.[\\\\/]", with: "", options: .regularExpression), trimmedGlob)
     }
 
     public func getTrimScanFiles() -> TrimScanFilesMode? { TrimScanFilesMode.from(string: trimScanFiles) }

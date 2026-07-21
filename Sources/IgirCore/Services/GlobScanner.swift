@@ -153,4 +153,17 @@ public enum GlobScanner {
         )
         return pattern
     }
+
+    /// Glob-style path matching (backed by swift-glob).
+    public static func isMatch(_ path: String, _ pattern: String) -> Bool {
+        isMatch(path, [pattern])
+    }
+
+    public static func isMatch(_ path: String, _ patterns: [String]) -> Bool {
+        guard !patterns.isEmpty else { return false }
+        return patterns.contains { pattern in
+            guard !pattern.isEmpty, let glob = try? Pattern(pattern) else { return false }
+            return glob.match(path)
+        }
+    }
 }

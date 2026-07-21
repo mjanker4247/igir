@@ -1,3 +1,4 @@
+import Algorithms
 import Foundation
 
 /// Recycle any unknown files in the output directory, if applicable.
@@ -206,7 +207,7 @@ public final class DirectoryCleaner: Module {
                 }
             }
         }
-        return ArrayUtil.unique(results)
+        return Array(results.uniqued())
     }
 
     private static func getEmptyDirs(_ dirToClean: String) async -> [String] {

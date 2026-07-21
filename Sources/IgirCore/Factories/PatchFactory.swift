@@ -1,3 +1,4 @@
+import Algorithms
 import Foundation
 
 /// Prevents circular dependencies between Patch and its concrete types.
@@ -25,7 +26,7 @@ public enum PatchFactory {
         .max() ?? 0
 
     public static func getSupportedExtensions() -> [String] {
-        ArrayUtil.unique(patchParsers.flatMap(\.extensions)).sorted()
+        Array(patchParsers.flatMap(\.extensions).uniqued()).sorted()
     }
 
     public static func patchFromFilename(_ file: File) async throws -> Patch? {

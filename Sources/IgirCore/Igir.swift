@@ -1,3 +1,4 @@
+import Algorithms
 import Foundation
 
 /// The main class that coordinates file scanning, processing, and writing.
@@ -184,7 +185,7 @@ public final class Igir {
             datsStatuses: datsStatuses
         )
 
-        Timer.cancelAll()
+        IgirTimer.cancelAll()
     }
 
     private func getCachePath() async throws -> String? {
@@ -207,7 +208,7 @@ public final class Igir {
             FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(defaultFileName).path,
             FileManager.default.currentDirectoryPath + "/" + defaultFileName,
         ].filter { !$0.isEmpty && !$0.hasPrefix(tmp) }
-        let uniqueCandidates = ArrayUtil.unique(candidates)
+        let uniqueCandidates = Array(candidates.uniqued())
 
         for path in uniqueCandidates where await FsUtil.exists(path) { return path }
         for path in uniqueCandidates where await FsUtil.isWritable(path) { return path }
@@ -451,7 +452,7 @@ public final class Igir {
     }
 
     private func getCandidateOutputDirs(dat: DAT, candidates: [WriteCandidate]) -> [String] {
-        ArrayUtil.unique(candidates.flatMap { candidate in
+        Array(candidates.flatMap { candidate in
             candidate.getRomsWithFiles().compactMap { rwf in
                 var pathOptions = OptionsProps()
                 pathOptions.commands = Array(options.getCommands())
@@ -465,7 +466,7 @@ public final class Igir {
                     inputFile: rwf.getInputFile()
                 ).dir
             }
-        })
+        }.uniqued())
     }
 
     private func deleteMovedRoms(
@@ -504,7 +505,7 @@ public final class Igir {
         guard options.shouldWrite(), options.shouldClean(), !dirsToClean.isEmpty else { return [] }
 
         let progressBar = multiBar.addSingleBar(name: "Cleaning output directory")
-        let uniqueDirs = ArrayUtil.unique(dirsToClean)
+        let uniqueDirs = Array(dirsToClean.uniqued())
         let filesCleaned = try await DirectoryCleaner(options: options, progressBar: progressBar)
             .clean(dirsToClean: uniqueDirs, filesToExclude: writtenFilesToExclude)
         progressBar.finishWithItems(count: filesCleaned.count, noun: "file", verb: "recycled")

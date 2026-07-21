@@ -1,7 +1,7 @@
 import Foundation
 import Rainbow
 
-/// Terminal styling backed by Rainbow.
+/// Thin Rainbow facade for terminal styling (keeps call sites color-name stable).
 public enum AnsiColor {
     public static let reset = ""
     public static let bold = "bold"
