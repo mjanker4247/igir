@@ -32,12 +32,10 @@ igir_zstd_compressor* igir_zstd_compressor_create(int level, int threads) {
         free(c);
         return NULL;
     }
-    if (threads > 0) {
-        if (ZSTD_isError(ZSTD_CCtx_setParameter(c->cctx, ZSTD_c_nbWorkers, threads))) {
-            ZSTD_freeCCtx(c->cctx);
-            free(c);
-            return NULL;
-        }
+    // facebook/zstd SPM builds without ZSTD_MULTITHREAD; nbWorkers then errors.
+    // Fall back to single-threaded compression so RVZSTD still works.
+    if (threads > 1) {
+        (void)ZSTD_CCtx_setParameter(c->cctx, ZSTD_c_nbWorkers, threads);
     }
     return c;
 }
