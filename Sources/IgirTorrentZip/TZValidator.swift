@@ -8,18 +8,32 @@ public enum ValidationResult: Int, Sendable {
     case invalid = 3
 }
 
-/// Validate TorrentZip files.
+/// Validate TorrentZip / RVZSTD archives against the deterministic profile.
 public enum TZValidator {
     public static func validate(_ zipReader: ZipReader) async throws -> ValidationResult {
         let eocd = try zipReader.endOfCentralDirectoryRecord()
+        let format: TorrentZipFormat?
+        if eocd.comment.hasPrefix(TorrentZipFormat.torrentZip.commentPrefix),
+           eocd.comment.count == TorrentZipFormat.torrentZip.commentLength
+        {
+            format = .torrentZip
+        } else if eocd.comment.hasPrefix(TorrentZipFormat.rvzstd.commentPrefix),
+                  eocd.comment.count == TorrentZipFormat.rvzstd.commentLength
+        {
+            format = .rvzstd
+        } else {
+            format = nil
+        }
+
+        guard let format else { return .invalid }
+
         if eocd.diskNumber != 0
             || eocd.centralDirectoryDiskStart != 0
             || eocd.centralDirectoryDiskRecordsCount != eocd.centralDirectoryTotalRecordsCount
-            || !((eocd.comment.hasPrefix("TORRENTZIPPED-") && eocd.comment.count == 22)
-                || (eocd.comment.hasPrefix("RVZSTD-") && eocd.comment.count == 15))
         {
             return .invalid
         }
+
         if let zip64 = eocd.zip64Record {
             if zip64.diskNumber != 0
                 || zip64.centralDirectoryDiskStart != 0
@@ -33,7 +47,7 @@ public enum TZValidator {
         }
 
         let headers = try zipReader.centralDirectoryFileHeaders()
-        let isRvZstd = headers.contains { $0.compressionMethod != .deflate }
+        let isRvZstd = format == .rvzstd
 
         for cd in headers {
             if !validateCentralDirectoryHeader(cd, isRvZstd: isRvZstd) {
@@ -41,17 +55,13 @@ public enum TZValidator {
             }
         }
 
-        let names = headers.map { $0.fileNameResolved().lowercased() }
-        let sorted = names.sorted { $0.localizedCompare($1) == .orderedAscending }
+        let names = headers.map { $0.fileNameResolved() }
+        let sorted = names.sorted(by: TorrentZipPath.lessThan)
         if names != sorted { return .invalid }
 
-        var crc: UInt32 = 0
-        for h in headers { crc = Zlib.crc32(h.raw, seed: crc) }
-        let expectedCrc = String(format: "%08X", crc)
-        if isRvZstd {
-            if eocd.comment != "RVZSTD-\(expectedCrc)" { return .invalid }
-        } else {
-            if eocd.comment != "TORRENTZIPPED-\(expectedCrc)" { return .invalid }
+        let cdCRC = headers.reduce(UInt32(0)) { Zlib.crc32($1.raw, seed: $0) }
+        if eocd.comment != format.archiveComment(centralDirectoryCRC32: cdCRC) {
+            return .invalid
         }
 
         var expectedOffset: UInt64 = 0
@@ -100,7 +110,8 @@ public enum TZValidator {
         if !flagOk { return false }
 
         let timeOk = (cd.compressionMethod == .deflate
-            && cd.fileModificationTime == 48128 && cd.fileModificationDate == 8600)
+            && cd.fileModificationTime == TorrentZipFormat.torrentZip.fileModificationTime
+            && cd.fileModificationDate == TorrentZipFormat.torrentZip.fileModificationDate)
             || ((cd.compressionMethod == .zstd || cd.compressionMethod == .store)
                 && cd.fileModificationTime == 0 && cd.fileModificationDate == 0)
         if !timeOk { return false }

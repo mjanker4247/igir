@@ -1,5 +1,4 @@
 import Foundation
-import Foundation
 import IgirTorrentZip
 
 public final class Zip: ArchiveBase, @unchecked Sendable {
@@ -16,8 +15,8 @@ public final class Zip: ArchiveBase, @unchecked Sendable {
         callback: (@Sendable (Int, Int) -> Void)? = nil
     ) async throws {
         let tempZipFile = try await FsUtil.mktemp(prefix: getFilePath())
-        let compressionMethod: TorrentZipCompressionMethod = zipFormat == .rvzstd ? .zstd : .deflate
-        let torrentZip = try TZWriter.open(filePath: tempZipFile, compressionMethod: compressionMethod)
+        let format: TorrentZipFormat = zipFormat == .rvzstd ? .rvzstd : .torrentZip
+        let torrentZip = try TZWriter.open(filePath: tempZipFile, format: format)
 
         do {
             try await Self.addArchiveEntries(
@@ -42,9 +41,12 @@ public final class Zip: ArchiveBase, @unchecked Sendable {
         compressorThreads: Int,
         callback: (@Sendable (Int, Int) -> Void)?
     ) async throws {
-        let inputToOutputSorted = inputToOutput.sorted { a, b in
-            a.1.getEntryPath().lowercased().localizedCompare(b.1.getEntryPath().lowercased()) == .orderedAscending
-        }
+        let keptPaths = Set(
+            TorrentZipPath.sortedTorrentZipOrder(inputToOutput.map { $0.1.getEntryPath() })
+        )
+        let inputToOutputSorted = inputToOutput
+            .filter { keptPaths.contains(TorrentZipPath.normalize($0.1.getEntryPath())) }
+            .sorted { TorrentZipPath.lessThan($0.1.getEntryPath(), $1.1.getEntryPath()) }
 
         var sizeWritten = 0
         let sizeTotal = inputToOutputSorted.reduce(0) { $0 + $1.1.getSize() }
@@ -54,7 +56,7 @@ public final class Zip: ArchiveBase, @unchecked Sendable {
             var lastProgress = 0
             try torrentZip.addStream(
                 data: data,
-                filename: outputArchiveEntry.getEntryPath().replacingOccurrences(of: "\\", with: "/"),
+                filename: TorrentZipPath.normalize(outputArchiveEntry.getEntryPath()),
                 uncompressedSize: UInt64(inputFile.getSize()),
                 compressorThreads: compressorThreads,
                 progressCallback: { progress in

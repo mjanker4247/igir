@@ -72,7 +72,13 @@ var targets: [Target] = [
 
     .testTarget(
         name: "IgirTests",
-        dependencies: ["IgirCore"],
+        dependencies: [
+            "IgirCore",
+            "IgirTorrentZip",
+            "IgirZip",
+            "IgirZlib",
+            "IgirZstd",
+        ],
         path: "Tests/IgirTests",
         exclude: [
             "Models",
