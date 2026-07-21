@@ -1,7 +1,7 @@
 import Foundation
 
 /// Igir-generated DAT header.
-public final class IgirHeader: Header {
+public final class IgirHeader: Header, @unchecked Sendable {
     public init(datType: String, originalDat: any DAT, options: Options) {
         let inputOptions = options.toObject().filter { key, value in
             let prefixes = ["merge", "exclude", "filter", "no", "only", "single", "prefer"]
@@ -11,7 +11,7 @@ public final class IgirHeader: Header {
             if value is Bool, let b = value as? Bool, !b { return false }
             if let s = value as? String, s.isEmpty { return false }
             if let a = value as? [Any], a.isEmpty { return false }
-            return value != nil
+            return true
         }
         let inputOptionsString = (try? String(data: JSONSerialization.data(withJSONObject: inputOptions, options: .prettyPrinted), encoding: .utf8)) ?? "{}"
         let date = DateUtil.format("YYYYMMDD-HHmmss")

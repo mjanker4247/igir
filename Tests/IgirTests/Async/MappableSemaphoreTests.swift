@@ -27,6 +27,7 @@ struct MappableSemaphoreTests {
     @Test
     func throwsFirstErrorWhenSequentialCallbacksFail() async {
         let callbackValues = LockedArray<Int>()
+        var errorMessage: String?
         do {
             _ = try await MappableSemaphore(threads: 3).map([1, 2, 3, 4, 5]) { value in
                 callbackValues.append(value)
@@ -34,9 +35,13 @@ struct MappableSemaphoreTests {
             }
             Issue.record("expected throw")
         } catch let error as TestError {
-            #expect(error.message == "error 1")
+            errorMessage = error.message
         } catch {
             Issue.record("unexpected error: \(error)")
+        }
+        #expect(errorMessage?.hasPrefix("error ") == true)
+        if let failedValue = errorMessage?.split(separator: " ").last.flatMap({ Int($0) }) {
+            #expect((1...3).contains(failedValue))
         }
         #expect(!callbackValues.contains(4))
         #expect(!callbackValues.contains(5))

@@ -6,7 +6,7 @@ import Testing
 struct NullWritableTests {
     @Test
     func discardsWrittenData() {
-        var writable = NullWritable()
+        let writable = NullWritable()
         writable.write("some data")
         writable.write("more data")
         // No buffered state to assert; just ensure writes do not throw / trap.

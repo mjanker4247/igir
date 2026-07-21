@@ -36,17 +36,16 @@ public final class CandidateValidator: Module {
             }
         }
 
-        return outputPathsToCandidates.compactMap { outputPath, pathCandidates -> [WriteCandidate]? in
-            let uniqueCandidates = pathCandidates
-                .uniqued(by: { $0.getGame().hashCode() })
+        let conflictedCandidates = outputPathsToCandidates.compactMap { outputPath, pathCandidates -> [WriteCandidate]? in
+            let uniqueCandidates = ArrayUtil.uniqueBy(pathCandidates) { $0.getGame().hashCode() }
                 .sorted { $0.getName().localizedCompare($1.getName()) == .orderedAscending }
 
             guard uniqueCandidates.count > 1 else { return nil }
 
-            let uniqueInputFiles = uniqueCandidates
+            let uniqueInputFiles = ArrayUtil.uniqueBy(uniqueCandidates
                 .flatMap { $0.getRomsWithFiles() }
                 .map { $0.getInputFile() }
-                .uniqued(by: { $0.toString() })
+            ) { $0.toString() }
 
             guard uniqueInputFiles.count > 1 else { return nil }
 
@@ -58,23 +57,6 @@ public final class CandidateValidator: Module {
             return uniqueCandidates
         }
         .flatMap { $0 }
-        .uniqued(by: { $0.hashCode() })
-    }
-}
-
-private extension Array {
-    func uniqued<T: Hashable>(by selector: (Element) -> T) -> [Element] {
-        var seen = Set<T>()
-        return filter { seen.insert(selector($0)).inserted }
-    }
-
-    func uniqued<T: Hashable>(by keyPath: KeyPath<Element, T>) -> [Element] {
-        var seen = Set<T>()
-        return filter { seen.insert($0[keyPath: keyPath]).inserted }
-    }
-
-    func uniqued() -> [Element] where Element: Hashable {
-        var seen = Set<Element>()
-        return filter { seen.insert($0).inserted }
+        return ArrayUtil.uniqueBy(conflictedCandidates) { $0.hashCode() }
     }
 }

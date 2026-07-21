@@ -76,9 +76,13 @@ public final class CandidateArchiveFileHasher: Module {
                         ))
                         defer { childBar.delete() }
 
+                        let checksumBitmask = archiveFile.getChecksumBitmask()
+                        let hashBitmask = checksumBitmask.isEmpty
+                            ? ChecksumBitmask.crc32.rawValue
+                            : checksumBitmask.rawValue
                         let hashedArchiveFile = try await self.fileFactory.archiveFileFrom(
                             archiveFile.getArchiveEntry(),
-                            checksumBitmask: archiveFile.getChecksumBitmask().rawValue
+                            checksumBitmask: hashBitmask
                         ) { progress, _ in
                             childBar.setCompleted(progress)
                         }

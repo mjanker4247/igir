@@ -168,12 +168,13 @@ public final class CandidateGenerator: Module {
             let subGameRoms = subGame.getRoms()
             let subGameRomsAndInputFiles = subGameRoms.compactMap { entriesByKey[entryKey($0)] }
             guard !subGameRomsAndInputFiles.isEmpty else { continue }
+            let romsByHash = Dictionary(uniqueKeysWithValues: subGameRoms.map { ($0.hashCode(), $0) })
             guard let archiveWithEveryRom = findArchiveFileWithEveryRomForGame(
                 dat: dat, game: subGame, gameRoms: subGameRoms,
                 romsAndInputFiles: subGameRomsAndInputFiles, indexedFiles: indexedFiles
             ) else { continue }
             for (romHash, inputFile) in archiveWithEveryRom {
-                if let rom = subGameRoms.first(where: { $0.hashCode() == romHash }) {
+                if let rom = romsByHash[romHash] {
                     filesByKey[entryKey(rom)] = inputFile
                 }
             }
@@ -198,7 +199,7 @@ public final class CandidateGenerator: Module {
         for (rom, files) in romsAndInputFiles {
             for file in files {
                 guard let entry = file as? any ArchiveEntryProtocol else { continue }
-                guard let archive = entry.getArchive() as? Archive else { continue }
+                let archive = entry.getArchive()
                 let id = ObjectIdentifier(archive)
                 var pair = inputArchivesToRoms[id] ?? (archive, [])
                 pair.1.insert(rom.hashCode())
@@ -262,7 +263,9 @@ public final class CandidateGenerator: Module {
                     .compactMap { $0 as? any ArchiveEntryProtocol }
                     .first { $0.getExtractedFilePath().lowercased().hasSuffix(".cue") }
             }
-            if let archiveEntry { result[rom.hashCode()] = archiveEntry as! File }
+            if let archiveEntry = archiveEntry as? File {
+                result[rom.hashCode()] = archiveEntry
+            }
         }
         return result.isEmpty ? nil : result
     }
@@ -392,7 +395,7 @@ public final class CandidateGenerator: Module {
         var results: [ROMWithFiles] = []
         for romWithFiles in foundRomsWithFiles {
             if preventionReason != nil && !(romWithFiles.getRom() is Disk) {
-                if let entry = romWithFiles.getInputFile() as? any ArchiveEntryProtocol,
+                if romWithFiles.getInputFile() is any ArchiveEntryProtocol,
                    options.shouldWrite(), !options.shouldExtractRom(romWithFiles.getRom()), !options.shouldZipRom(romWithFiles.getRom()) {
                     prefixedLogger.trace("\(dat.getName()): \(game.getName()): \(romWithFiles.getRom().getName()): can't raw-write archive: \(preventionReason!)")
                     continue
@@ -400,22 +403,18 @@ public final class CandidateGenerator: Module {
                 results.append(romWithFiles)
                 continue
             }
-            guard let entry = romWithFiles.getInputFile() as? any ArchiveEntryProtocol,
-                  let oldInputFile = entry as? File else {
+            let oldInputFile = romWithFiles.getInputFile()
+            guard let entry = oldInputFile as? any ArchiveEntryProtocol else {
                 results.append(romWithFiles)
                 continue
             }
-            do {
-                let size = Int(try await FsUtil.size(oldInputFile.getFilePath()))
-                let newInputFile = ArchiveFile(entry, fileProps: FileProps(
-                    filePath: oldInputFile.getFilePath(),
-                    size: size,
-                    checksumBitmask: oldInputFile.getChecksumBitmask()
-                ))
-                results.append(romWithFiles.withInputFile(newInputFile))
-            } catch {
-                prefixedLogger.warn("\(dat.getName()): \(game.getName()): \(error)")
-            }
+            let size = Int(await FsUtil.size(oldInputFile.getFilePath()))
+            let newInputFile = ArchiveFile(entry, fileProps: FileProps(
+                filePath: oldInputFile.getFilePath(),
+                size: size,
+                checksumBitmask: oldInputFile.getChecksumBitmask()
+            ))
+            results.append(romWithFiles.withInputFile(newInputFile))
         }
         return results
     }
