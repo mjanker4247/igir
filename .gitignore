@@ -111,7 +111,6 @@ Heap.*.md
 
 # Custom
 dist/
-.build/
 graphify-out/
 /package
 packages/*/build/**
@@ -121,11 +120,22 @@ site/
 *.bat
 *.cache*
 *.sh
-igir
-igir.exe
+/igir
+/igir.exe
 !test/*.sh
 !packages/*
 !packages/*/scripts/*.sh
+
+# Swift Package Manager
+.build/
+.swiftpm/
+*.xcodeproj
+*.xcworkspace
+xcuserdata/
+*.xcuserstate
+
+# macOS
+.DS_Store
 
 # DATs
 *.dat
