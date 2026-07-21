@@ -44,11 +44,12 @@ public final class ZstdThreadedCompressor: @unchecked Sendable {
                 &errorMsg
             )
         }
-        guard let result else {
+        if result == nil {
+            if outLen == 0 && errorMsg == nil { return Data() }
             throw ZstdError.compressionFailed(cStringOrDefault(errorMsg, default: "unknown error"))
         }
         defer { igir_zstd_free(result) }
-        return Data(bytes: result, count: outLen)
+        return Data(bytes: result!, count: outLen)
     }
 
     public func end() throws -> Data {

@@ -45,11 +45,13 @@ public final class ZlibDeflater: @unchecked Sendable {
                 &errorMsg
             )
         }
-        guard let result else {
+        // C returns NULL with outLen==0 when Z_NO_FLUSH produced no output yet.
+        if result == nil {
+            if outLen == 0 && errorMsg == nil { return Data() }
             throw ZlibError.compressionFailed(cStringOrDefault(errorMsg, default: "unknown error"))
         }
         defer { igir_zlib_free(result) }
-        return Data(bytes: result, count: outLen)
+        return Data(bytes: result!, count: outLen)
     }
 
     public func end() throws -> Data {
@@ -58,11 +60,12 @@ public final class ZlibDeflater: @unchecked Sendable {
         var errorMsg: UnsafePointer<CChar>?
         let result = igir_zlib_deflater_end(handle, &outLen, &errorMsg)
         self.handle = nil
-        guard let result else {
+        if result == nil {
+            if outLen == 0 && errorMsg == nil { return Data() }
             throw ZlibError.compressionFailed(cStringOrDefault(errorMsg, default: "unknown error"))
         }
         defer { igir_zlib_free(result) }
-        return Data(bytes: result, count: outLen)
+        return Data(bytes: result!, count: outLen)
     }
 
     public func dispose() {
