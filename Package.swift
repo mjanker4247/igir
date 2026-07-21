@@ -112,15 +112,13 @@ var targets: [Target] = [
 
     .target(
         name: "CIgirZstd",
+        dependencies: [
+            .product(name: "libzstd", package: "zstd"),
+        ],
         path: "Sources/CIgirZstd",
         publicHeadersPath: "include",
         cSettings: [
             .headerSearchPath("include"),
-            .unsafeFlags(["-I/opt/homebrew/include", "-I/usr/local/include"], .when(platforms: [.macOS])),
-        ],
-        linkerSettings: [
-            .linkedLibrary("zstd"),
-            .unsafeFlags(["-L/opt/homebrew/lib", "-L/usr/local/lib"], .when(platforms: [.macOS])),
         ]
     ),
     .target(name: "IgirZstd", dependencies: ["CIgirZstd"]),
@@ -275,6 +273,7 @@ let package = Package(
         .package(url: "https://github.com/1024jp/GzipSwift.git", from: "6.0.0"),
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.3.0"),
         .package(url: "https://github.com/the-swift-collective/zlib.git", from: "1.3.2"),
+        .package(url: "https://github.com/facebook/zstd.git", from: "1.5.7"),
     ],
     targets: targets
 )

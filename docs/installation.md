@@ -4,7 +4,7 @@ Igir is a Swift package targeting **macOS 13+**. Packaging for other platforms i
 
 ## From source (Swift Package Manager)
 
-Requires [Swift 5.9+](https://www.swift.org/install/) and system libraries for compression backends (`zlib`, `zstd` via Homebrew on Apple Silicon: `brew install zstd`).
+Requires [Swift 5.9+](https://www.swift.org/install/). Compression backends (`zlib`, `zstd`) are pulled in as SPM packages—no Homebrew libs needed for the default build.
 
 Clone the repository, then:
 

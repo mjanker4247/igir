@@ -34,7 +34,7 @@ Igir is written in **Swift** as a Swift Package (`Package.swift`). Prefer:
 
 ## Getting started
 
-1. Install Swift 5.9+ and Homebrew `zstd` (for the zstd C wrapper). zlib is provided by the SPM `zlib` package.
+1. Install Swift 5.9+. zlib and zstd are provided by SPM packages (`zlib`, `facebook/zstd`); no Homebrew compression libs required for the default build.
 2. Clone the repo and open it in Xcode or use the CLI:
 
 ```shell
@@ -53,6 +53,6 @@ export IGIR_TEST=1
 
 When submitting a PR:
 
-- [ ] `swift build` succeeds locally (or document native dependency gaps such as missing `zstd.h`)
+- [ ] `swift build` succeeds locally
 - [ ] `swift test` has been run for the areas you touched
 - [ ] Behavior changes are called out in the PR description
