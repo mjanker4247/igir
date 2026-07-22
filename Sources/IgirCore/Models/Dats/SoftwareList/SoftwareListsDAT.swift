@@ -20,7 +20,14 @@ public final class SoftwareListsDAT: DATBase, @unchecked Sendable {
     }
 
     public static func fromObject(_ obj: [String: Any], props: DATProps = DATProps()) -> SoftwareListsDAT {
-        SoftwareListsDAT(SoftwareListsDATProps(filePath: props.filePath)).generateGameNamesToParents()
+        let lists = DATObjectDecode.coerceArray(obj["softwarelist"]).compactMap { item -> SoftwareListDAT? in
+            guard let dict = item as? [String: Any] else { return nil }
+            return SoftwareListDAT.fromObject(dict, props: DATProps(filePath: props.filePath))
+        }
+        return SoftwareListsDAT(SoftwareListsDATProps(
+            filePath: props.filePath,
+            softwarelist: lists.isEmpty ? nil : lists
+        )).generateGameNamesToParents()
     }
 
     public override func getHeader() -> Header {

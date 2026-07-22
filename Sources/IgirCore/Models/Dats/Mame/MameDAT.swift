@@ -33,7 +33,15 @@ public final class MameDAT: DATBase, @unchecked Sendable {
     }
 
     public static func fromObject(_ obj: [String: Any], props: DATProps = DATProps()) -> MameDAT {
-        MameDAT(MameDATProps(filePath: props.filePath)).generateGameNamesToParents()
+        let build = obj["build"] as? String
+        let machines = DATObjectDecode.decodeArray(Game.self, from: obj["machine"])
+        let games = DATObjectDecode.decodeArray(Game.self, from: obj["game"])
+        return MameDAT(MameDATProps(
+            filePath: props.filePath,
+            build: build,
+            machine: machines.isEmpty ? nil : machines,
+            game: games.isEmpty ? nil : games
+        )).generateGameNamesToParents()
     }
 
     public override func getHeader() -> Header {

@@ -33,7 +33,15 @@ public final class SoftwareListDAT: DATBase, @unchecked Sendable {
     }
 
     public static func fromObject(_ obj: [String: Any], props: DATProps = DATProps()) -> SoftwareListDAT {
-        SoftwareListDAT(SoftwareListDATProps(filePath: props.filePath)).generateGameNamesToParents()
+        let name = obj["name"] as? String
+        let description = obj["description"] as? String
+        let software = DATObjectDecode.decodeArray(Software.self, from: obj["software"])
+        return SoftwareListDAT(SoftwareListDATProps(
+            filePath: props.filePath,
+            name: name,
+            description: description,
+            software: software.isEmpty ? nil : software
+        )).generateGameNamesToParents()
     }
 
     public func getName() -> String { name ?? "" }

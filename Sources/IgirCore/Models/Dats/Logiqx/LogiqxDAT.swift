@@ -33,7 +33,15 @@ public final class LogiqxDAT: DATBase, @unchecked Sendable {
     }
 
     public static func fromObject(_ obj: [String: Any], props: DATProps = DATProps()) -> LogiqxDAT {
-        LogiqxDAT(LogiqxDATProps(filePath: props.filePath)).generateGameNamesToParents()
+        let header = DATObjectDecode.decode(Header.self, from: obj["header"])
+        let games = DATObjectDecode.decodeArray(Game.self, from: obj["game"])
+        let machines = DATObjectDecode.decodeArray(Game.self, from: obj["machine"])
+        return LogiqxDAT(LogiqxDATProps(
+            filePath: props.filePath,
+            header: header,
+            games: games.isEmpty ? nil : games,
+            machine: machines.isEmpty ? nil : machines
+        )).generateGameNamesToParents()
     }
 
     public override func getHeader() -> Header { header ?? Header() }

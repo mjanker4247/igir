@@ -58,6 +58,30 @@ open class Header: Codable, @unchecked Sendable {
         self.clrMamePro = options.clrMamePro
     }
 
+    public required init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
+        description = try container.decodeIfPresent(String.self, forKey: .description)
+        version = try container.decodeIfPresent(String.self, forKey: .version)
+        date = try container.decodeIfPresent(String.self, forKey: .date)
+        author = try container.decodeIfPresent(String.self, forKey: .author)
+        url = try container.decodeIfPresent(String.self, forKey: .url)
+        comment = try container.decodeIfPresent(String.self, forKey: .comment)
+        clrMamePro = try container.decodeIfPresent(ClrMamePro.self, forKey: .clrMamePro)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(name, forKey: .name)
+        try container.encodeIfPresent(description, forKey: .description)
+        try container.encodeIfPresent(version, forKey: .version)
+        try container.encodeIfPresent(date, forKey: .date)
+        try container.encodeIfPresent(author, forKey: .author)
+        try container.encodeIfPresent(url, forKey: .url)
+        try container.encodeIfPresent(comment, forKey: .comment)
+        try container.encodeIfPresent(clrMamePro, forKey: .clrMamePro)
+    }
+
     public func toXmlDatObj() -> [String: String] {
         var obj: [String: String] = ["name": name]
         if let description { obj["description"] = description }

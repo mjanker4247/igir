@@ -66,6 +66,43 @@ open class ROM: Codable, @unchecked Sendable {
         self.bios = props.bios
     }
 
+    public required init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
+        if let intSize = try container.decodeIfPresent(Int.self, forKey: .size) {
+            size = intSize
+        } else if let stringSize = try container.decodeIfPresent(String.self, forKey: .size),
+                  let parsed = Int(stringSize) {
+            size = parsed
+        } else {
+            size = 0
+        }
+        crc32 = (try container.decodeIfPresent(String.self, forKey: .crc32))
+            .map { ChecksumValues.normalize($0, width: 8) }
+        md5 = (try container.decodeIfPresent(String.self, forKey: .md5))
+            .map { ChecksumValues.normalize($0, width: 32) }
+        sha1 = (try container.decodeIfPresent(String.self, forKey: .sha1))
+            .map { ChecksumValues.normalize($0, width: 40) }
+        sha256 = (try container.decodeIfPresent(String.self, forKey: .sha256))
+            .map { ChecksumValues.normalize($0, width: 64) }
+        status = try container.decodeIfPresent(ROMStatus.self, forKey: .status)
+        merge = try container.decodeIfPresent(String.self, forKey: .merge)
+        bios = try container.decodeIfPresent(String.self, forKey: .bios)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(name, forKey: .name)
+        try container.encode(size, forKey: .size)
+        try container.encodeIfPresent(crc32, forKey: .crc32)
+        try container.encodeIfPresent(md5, forKey: .md5)
+        try container.encodeIfPresent(sha1, forKey: .sha1)
+        try container.encodeIfPresent(sha256, forKey: .sha256)
+        try container.encodeIfPresent(status, forKey: .status)
+        try container.encodeIfPresent(merge, forKey: .merge)
+        try container.encodeIfPresent(bios, forKey: .bios)
+    }
+
     public func toXmlDatObj() -> [String: Any] {
         var attrs: [String: Any] = ["name": getName(), "size": getSize()]
         if let crc32 { attrs["crc"] = crc32 }

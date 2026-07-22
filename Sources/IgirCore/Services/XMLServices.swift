@@ -18,9 +18,11 @@ public enum XMLParserService {
             if !trimmed.isEmpty { return trimmed }
         }
 
+        // Match TypeScript fast-xml-parser (`attributeNamePrefix: ''`): attributes are
+        // flat keys on the element object so Codable DAT models can decode them.
         var object: [String: Any] = [:]
         for (key, value) in element.element?.allAttributes ?? [:] {
-            object["@\(key)"] = value.text
+            object[key] = value.text
         }
 
         var childGroups: [String: [Any]] = [:]

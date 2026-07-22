@@ -29,6 +29,14 @@ public struct ClrMamePro: Codable, Sendable {
         self.forcePacking = forcePacking
     }
 
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        header = try container.decodeIfPresent(String.self, forKey: .header) ?? ""
+        forceMerging = try container.decodeIfPresent(ForceMerging.self, forKey: .forceMerging) ?? .split
+        forceNoDump = try container.decodeIfPresent(ForceNoDump.self, forKey: .forceNoDump) ?? .obsolete
+        forcePacking = try container.decodeIfPresent(ForcePacking.self, forKey: .forcePacking) ?? .zip
+    }
+
     public func getHeader() -> String { header }
 }
 

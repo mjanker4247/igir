@@ -228,17 +228,17 @@ public final class DatScanner: Scanner {
 
         prefixedLogger.trace("\(datFile.toString()): parsed XML, deserializing to DAT")
 
-        if datObject.datafile != nil {
-            return LogiqxDAT.fromObject([:], props: DATProps(filePath: datFile.getFilePath()))
+        if let datafile = datObject.datafile {
+            return LogiqxDAT.fromObject(datafile, props: DATProps(filePath: datFile.getFilePath()))
         }
-        if datObject.mame != nil {
-            return MameDAT.fromObject([:], props: DATProps(filePath: datFile.getFilePath()))
+        if let mame = datObject.mame {
+            return MameDAT.fromObject(mame, props: DATProps(filePath: datFile.getFilePath()))
         }
-        if datObject.softwarelists != nil {
-            return SoftwareListsDAT.fromObject([:], props: DATProps(filePath: datFile.getFilePath()))
+        if let softwarelists = datObject.softwarelists {
+            return SoftwareListsDAT.fromObject(softwarelists, props: DATProps(filePath: datFile.getFilePath()))
         }
-        if datObject.softwarelist != nil {
-            return SoftwareListDAT.fromObject([:])
+        if let softwarelist = datObject.softwarelist {
+            return SoftwareListDAT.fromObject(softwarelist, props: DATProps(filePath: datFile.getFilePath()))
         }
 
         prefixedLogger.trace("\(datFile.toString()): parsed XML, but failed to find a known DAT root")

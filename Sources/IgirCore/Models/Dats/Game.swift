@@ -184,6 +184,56 @@ open class Game: Codable, @unchecked Sendable {
         self.language = props.language
     }
 
+    public required init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
+        isBios = try container.decodeIfPresent(String.self, forKey: .isBios) ?? "no"
+        cloneOf = try container.decodeIfPresent(String.self, forKey: .cloneOf)
+        romOf = try container.decodeIfPresent(String.self, forKey: .romOf)
+        release = try container.decodeIfPresent([Release].self, forKey: .release) ?? []
+        roms = try container.decodeIfPresent([ROM].self, forKey: .roms) ?? []
+        disks = try container.decodeIfPresent([Disk].self, forKey: .disks) ?? []
+        if let categories = try container.decodeIfPresent([String].self, forKey: .categories) {
+            self.categories = categories
+        } else if let category = try container.decodeIfPresent(String.self, forKey: .categories) {
+            self.categories = [category]
+        } else {
+            self.categories = []
+        }
+        description = try container.decodeIfPresent(String.self, forKey: .description)
+        id = try container.decodeIfPresent(String.self, forKey: .id)
+        cloneOfId = try container.decodeIfPresent(String.self, forKey: .cloneOfId)
+        isDevice = try container.decodeIfPresent(String.self, forKey: .isDevice) ?? "no"
+        manufacturer = try container.decodeIfPresent(String.self, forKey: .manufacturer)
+        deviceRef = try container.decodeIfPresent([DeviceRef].self, forKey: .deviceRef) ?? []
+        genre = try container.decodeIfPresent(String.self, forKey: .genre)
+        dir2datSource = try container.decodeIfPresent(String.self, forKey: .dir2datSource)
+        region = try container.decodeIfPresent(String.self, forKey: .region)
+        language = try container.decodeIfPresent(String.self, forKey: .language)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(name, forKey: .name)
+        try container.encode(isBios, forKey: .isBios)
+        try container.encodeIfPresent(cloneOf, forKey: .cloneOf)
+        try container.encodeIfPresent(romOf, forKey: .romOf)
+        try container.encode(release, forKey: .release)
+        try container.encode(roms, forKey: .roms)
+        try container.encode(disks, forKey: .disks)
+        try container.encode(categories, forKey: .categories)
+        try container.encodeIfPresent(description, forKey: .description)
+        try container.encodeIfPresent(id, forKey: .id)
+        try container.encodeIfPresent(cloneOfId, forKey: .cloneOfId)
+        try container.encode(isDevice, forKey: .isDevice)
+        try container.encodeIfPresent(manufacturer, forKey: .manufacturer)
+        try container.encode(deviceRef, forKey: .deviceRef)
+        try container.encodeIfPresent(genre, forKey: .genre)
+        try container.encodeIfPresent(dir2datSource, forKey: .dir2datSource)
+        try container.encodeIfPresent(region, forKey: .region)
+        try container.encodeIfPresent(language, forKey: .language)
+    }
+
     public func toXmlDatObj(parentNames: Set<String>) -> [String: Any] {
         var attrs: [String: Any] = ["name": name]
         if getIsBios() { attrs["isbios"] = "yes" }
